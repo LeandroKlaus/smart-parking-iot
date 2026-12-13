@@ -1,0 +1,21 @@
+{
+  "base": "C:\\Users\\lekla\\AppData\\Local\\SmartParkingRevisao\\artigo-banca-20261212\\Artigo_ANTES_BANCA.docx",
+  "output": "C:\\Users\\lekla\\AppData\\Local\\SmartParkingRevisao\\artigo-banca-20261212\\Artigo_REVISAO_BANCA.docx",
+  "partesAlteradas": [
+    "word/document.xml"
+  ],
+  "tabelas": 10,
+  "quadrosRequisitos": 18,
+  "referencias": 16,
+  "capaAutoriaPreservadas": true,
+  "estilosCabecalhosRodapesSecoesPreservados": true,
+  "dsrRemovida": true,
+  "assercoesRegressao": 141,
+  "cenariosRegressao": 9,
+  "operacaoFisicaObservada": [
+    "A-01",
+    "A-03"
+  ],
+  "pendenciaConexao": "A-02",
+  "echoMedido": false
+}

@@ -1,0 +1,13 @@
+SMART PARKING — PROTÓTIPO E APRESENTAÇÃO
+
+1. Manter a estrutura de pastas do projeto. O ZIP e o .sha256 ficam em pacote; os inicializadores ficam em atalhos e scripts. Para o uso diário, abrir INICIAR.cmd na pasta principal.
+2. Para bancada física: executar atalhos\INICIAR-PROTOTIPO.cmd, ou escolher a opção 1 do menu. O pacote inclui Node e dependências para Windows 10/11 x64.
+3. Para roteiro sem periféricos: executar atalhos\APRESENTAR-NO-NOTEBOOK.cmd. Modo de simulação separado, com banco próprio.
+4. Painel: http://localhost:3001 ; diagnóstico: /hardware ; entrada: /cancela ; motorista: /app.
+5. Preparar câmera antes: instalar Python compatível e executar scripts\PREPARAR-CAMERA.ps1 com internet. Depois executar scripts\INICIAR-CAMERA.ps1 -Local A-02. O ZIP não inclui Python, PyTorch ou os modelos OCR.
+6. Ler documentacao\guias\PROTOTIPO_FINAL.md para configurar ESP32, alimentação, Wi-Fi, credenciais e placas fictícias. Não ligar o sensor sem confirmar modelo e pinagem. O passo a passo desta máquina fica em documentacao\guias\GUIA_DESTE_COMPUTADOR.md.
+7. Slides: apresentacao\apresentacao.html ; falas: apresentacao\APRESENTACAO.md. Setas navegam; T mostra/oculta a fala de treino.
+
+Os arquivos do aplicativo são extraídos para disco local. Tickets, reservas, fila e histórico físico ficam em %LOCALAPPDATA%\SmartParkingPrototipo\smartparking-hardware.db. Configuração em config.json; backups na pasta backups. Atualizar o pacote não troca esse banco.
+
+No celular usar o IPv4 do notebook: http://IP_DO_NOTEBOOK:3001/app. Os dispositivos precisam estar na mesma rede, sem isolamento. A operação física exige três sensores comunicando; a falta de hardware não é tratada como vaga livre.

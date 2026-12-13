@@ -1,0 +1,52 @@
+TICKET QR, ALERTA E ROTEIRO - 9 de dezembro de 2026
+
+Alteracoes:
+- Cancela gera QR Code local para /app?ticket=CODIGO, com IPv4 LAN do
+  notebook, inclusive quando a cancela foi aberta por localhost.
+- QR gerado no proprio servidor por qrcode 1.5.4, sem servico externo.
+  Documentacao primaria consultada: https://github.com/soldair/node-qrcode
+- Ticket mostra a vaga de emissao, permite impressao/PDF e reabertura
+  sem emitir outra entrada. QR continua apontando para o mesmo ticket.
+- App recebe aviso visual persistente com vaga anterior/nova, e permite
+  ativar e testar som com gesto do motorista. Abertura inicial, snapshots
+  repetidos e saida nao sao tratados como nova realocacao.
+- Fila e nova reserva apos fila tambem geram aviso apropriado.
+- Aviso dentro da pagina aberta; nao implementa notificacao push para
+  pagina fechada/telefone bloqueado.
+- Painel distingue indisponibilidade de sensores de lotacao, oferece
+  acesso ao QR de tickets existentes e tem link Passo a passo (/roteiro).
+- Guia completo em documentacao/guias/GUIA_TICKET_QR_E_REALOCACAO.md.
+
+Validacao:
+- 12 verificacoes isoladas de regras de alerta e escolha do endereco LAN.
+- TypeScript e build de producao Next 14.2.35 aprovados.
+- Navegador Edge headless com API3300, MQTT2883 e SQLite temporario:
+  emissao de dois tickets pela tela; QR com URL LAN; reabertura sem duplicar;
+  QR visivel na impressao e formulario oculto; PDF; ativacao de audio;
+  atualizacao por WebSocket; realocacao A-02 para A-01; confirmacao Entendi;
+  reabertura sem falso novo alerta; fila e nova vaga apos fila aprovados.
+- PNG do QR decodificado por OpenCV, comparando o texto integral da URL.
+- Os testes usaram dados/sensores simulados SOMENTE no banco temporario.
+  Nao comprovaram os perifericos fisicos nem a leitura pelo celular real.
+- Versao compilada inclui /roteiro e /api/ticket-qr.
+
+Distribuicao:
+- ZIP atualizado nas pastas pacote de D e da instalacao local C.
+- SHA256 final:
+  255DCFDFC02BB3ADD9ADB943D98E98671D553DAEDA48F2A9F4FA213DB9ED3065
+- CRC do ZIP e 151 hashes do manifesto interno conferidos.
+- Pacote anterior guardado em .codex-backups/ticket-qr-20261209-231611,
+  em cada instalacao. As fontes anteriores estao nesse backup da copia C.
+- Corrigida incompatibilidade de entradas vazias apos atualizacao de ZIP
+  pelo .NET: 82 entradas normalizadas sem compressao, com tamanho zero.
+  Extracao de dependencia vazia conferida pelo extrator nativo do Windows.
+- QR servido na porta real 3001 tambem foi decodificado por OpenCV sem
+  cadastrar ticket; rotas de producao verificadas apos a instalacao.
+- Banco e config.json permanecem fora do pacote. Credenciais comparadas
+  antes/depois: preservadas. Zero tickets operacionais antes/depois.
+
+Pendencia real: na ultima inspecao 0/3 sensores estavam prontos. Para
+emitir ticket no modo fisico e necessario ao menos uma vaga disponivel
+com leitura valida e recente. O roteiro de realocacao descrito comeca com
+as tres livres e sem reservas anteriores. O ensaio real e a abertura do
+QR no celular ainda devem ser feitos pelo usuario conforme o guia.

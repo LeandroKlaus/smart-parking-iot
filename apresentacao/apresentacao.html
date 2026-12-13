@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Parking — Gestão Inteligente de Estacionamentos</title>
+    <style>
+        /* Fontes locais: os slides abrem sem depender da internet da sala. */
+
+        :root {
+            --asphalt:      #0a0c12;
+            --asphalt-mid:  #11141e;
+            --asphalt-line: #1e2433;
+            --yellow:       #f5c518;
+            --green:        #00ffaa;
+            --green-dim:    rgba(0,255,170,0.12);
+            --red:          #ff4060;
+            --blue:         #4f8ef7;
+            --text:         #e8ecf4;
+            --text-dim:     #6b7a99;
+            --font-main:    'Space Grotesk', sans-serif;
+            --font-hud:     'Orbitron', monospace;
+            --font-mono:    'JetBrains Mono', monospace;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body, html {
+            width: 100vw; height: 100vh;
+            background: var(--asphalt);
+            font-family: var(--font-main);
+            color: var(--text);
+            overflow: hidden;
+            perspective: 1400px;
+            cursor: default;
+        }
+
+        /* ===== HUD TOP ===== */
+        #hud-top {
+            position: fixed; top: 0; left: 0; right: 0;
+            height: 56px;
+            background: rgba(5,7,14,0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0,255,170,0.12);
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 32px;
+            z-index: 300;
+        }
+        .hud-logo {
+            font-family: var(--font-hud);
+            font-size: .85rem; font-weight: 700;
+            color: var(--green);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+        .hud-logo span { color: var(--text-dim); font-weight: 400; }
+        .hud-slide-id {
+            font-family: var(--font-hud);
+            font-size: .75rem; color: var(--yellow);
+            letter-spacing: 2px;
+        }
+        .hud-chip {
+            font-family: var(--font-mono);
+            font-size: .7rem;
+            color: var(--text-dim);
+            display: flex; align-items: center; gap: 6px;
+        }
+        .hud-chip .dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 8px var(--green);
+            animation: blink 2s ease infinite;
+        }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+        /* ===== 3D WORLD ===== */
+        #universe {
+            position: absolute; inset: 0;
+            display: flex; justify-content: center; align-items: center;
+            transform-style: preserve-3d;
+        }
+        #camera-rig {
+            position: absolute; width: 100%; height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.9s cubic-bezier(0.77, 0, 0.18, 1);
+        }
+
+        /* ===== MAPA ===== */
+        #parking-map {
+            position: absolute;
+            left: 50%; top: 50%;
+            width: 9000px; height: 4800px;
+            margin-left: -4500px; margin-top: -2400px;
+            background-color: #0b0d14;
+            transform-style: preserve-3d;
+        }
+        #parking-map::before {
+            content: '';
+            position: absolute; inset: 0;
+            background-image:
+                radial-gradient(circle at 50% 50%, rgba(0,255,170,0.015) 0%, transparent 60%),
+                repeating-linear-gradient(0deg,   transparent 0px, transparent 99px, rgba(255,255,255,0.025) 99px, rgba(255,255,255,0.025) 100px),
+                repeating-linear-gradient(90deg,  transparent 0px, transparent 99px, rgba(255,255,255,0.015) 99px, rgba(255,255,255,0.015) 100px);
+        }
+
+        /* Fachada Shopping */
+        #mall-facade {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 1800px;
+            transform-origin: top;
+            transform: rotateX(-90deg);
+            background:
+                radial-gradient(ellipse at 50% 105%, rgba(0,255,170,0.08) 0%, transparent 55%),
+                repeating-linear-gradient(90deg, #070b14 0px, #070b14 140px, #0c1220 140px, #0c1220 160px),
+                repeating-linear-gradient(0deg, transparent 0%, transparent 340px, rgba(255,255,255,0.04) 340px, rgba(255,255,255,0.04) 344px);
+            background-color: #050810;
+            border-bottom: 18px solid #161b28;
+            display: flex; flex-direction: column;
+            justify-content: flex-end; align-items: center;
+            padding-bottom: 120px; gap: 20px;
+        }
+        .mall-logo-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+        .mall-logo {
+            font-family: var(--font-hud);
+            font-size: 160px; font-weight: 900;
+            color: #fff; letter-spacing: 32px;
+            text-shadow: 0 0 120px rgba(255,255,255,0.5), 0 0 40px rgba(0,255,170,0.35);
+            transform: translateZ(60px);
+        }
+        .mall-tagline {
+            font-family: var(--font-main);
+            font-size: 36px; font-weight: 300;
+            color: rgba(0,255,170,0.6);
+            letter-spacing: 16px; text-transform: uppercase;
+        }
+        .facade-windows {
+            position: absolute; top: 60px; left: 0; right: 0;
+            display: flex; justify-content: center; gap: 80px; flex-wrap: wrap; padding: 0 200px;
+        }
+        .facade-window {
+            width: 100px; height: 200px;
+            background: linear-gradient(to bottom, rgba(255,220,120,0.15), rgba(255,200,80,0.06));
+            border: 1px solid rgba(255,220,120,0.1); border-radius: 4px;
+        }
+
+        /* Corredor central */
+        #main-corridor {
+            position: absolute;
+            top: 50%; left: 0; width: 100%; height: 480px;
+            margin-top: -240px;
+            background: rgba(255,255,255,0.01);
+            border-top: 2px dashed rgba(255,255,255,0.07);
+            border-bottom: 2px dashed rgba(255,255,255,0.07);
+        }
+        #crosswalk {
+            position: absolute;
+            right: 500px; top: 50%; margin-top: -240px;
+            width: 180px; height: 480px;
+            background: repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 20px, transparent 20px, transparent 40px);
+        }
+
+        /* ===== VAGAS ===== */
+        .spot-container {
+            position: absolute;
+            width: 300px; height: 460px;
+            border: 5px solid rgba(245,197,24,0.55);
+            transform: translate(-50%, -50%);
+            display: flex; justify-content: center; align-items: center;
+        }
+        .spot-container.top-row    { border-bottom: none; }
+        .spot-container.bottom-row { border-top:    none; }
+        .spot-label {
+            position: absolute;
+            font-family: var(--font-mono);
+            font-size: 26px; font-weight: 700;
+            color: rgba(245,197,24,0.35);
+            pointer-events: none; user-select: none;
+        }
+        .top-row    .spot-label { bottom: 14px; }
+        .bottom-row .spot-label { top: 14px; }
+
+        .led-indicator { width: 72%; height: 78%; border-radius: 10px; transition: all 0.15s; }
+        .led-indicator.inativa { background: rgba(255,255,255,0.03); border: 2px solid rgba(255,255,255,0.04); }
+        .led-indicator.ocupada {
+            background: rgba(255,60,80,0.14);
+            border: 2px solid rgba(255,60,80,0.4);
+            box-shadow: 0 0 30px rgba(255,60,80,0.25);
+        }
+        .led-indicator.alvo {
+            background: rgba(0,255,170,0.12);
+            border: 3px solid var(--green);
+            box-shadow: 0 0 50px rgba(0,255,170,0.45), inset 0 0 30px rgba(0,255,170,0.18);
+            animation: pulseAlvo 1.4s ease-in-out infinite alternate;
+        }
+        @keyframes pulseAlvo {
+            0%   { box-shadow: 0 0 30px rgba(0,255,170,0.3),  inset 0 0 18px rgba(0,255,170,0.12); }
+            100% { box-shadow: 0 0 90px rgba(0,255,170,0.75), inset 0 0 55px rgba(0,255,170,0.45); }
+        }
+        .car-icon {
+            display: none; position: absolute;
+            width: 56%; height: 60%; border-radius: 8px 8px 6px 6px;
+            background: linear-gradient(160deg, #1e2535, #141824);
+            border: 1px solid rgba(255,255,255,0.06); top: 20%;
+        }
+        .car-icon::before {
+            content: ''; position: absolute;
+            top: 20%; left: 15%; width: 70%; height: 38%;
+            background: rgba(100,160,255,0.08); border-radius: 4px 4px 0 0;
+            border-top: 1px solid rgba(100,160,255,0.15);
+        }
+        .led-indicator.ocupada ~ .car-icon { display: block; }
+
+        /* ===== GEO MAGNIFIER ===== */
+        #geo-magnifier {
+            position: absolute;
+            width: 460px; height: 460px;
+            margin-left: -230px; margin-top: -230px;
+            border-radius: 50%; pointer-events: none; opacity: 0;
+            transform-style: preserve-3d; transform: translateZ(30px); z-index: 50;
+        }
+        .mag-ring-outer {
+            position: absolute; inset: 0;
+            border: 3px solid rgba(0,255,170,0.6); border-radius: 50%;
+            box-shadow: 0 0 60px rgba(0,255,170,0.4), inset 0 0 40px rgba(0,255,170,0.06);
+        }
+        .mag-ring-inner { position: absolute; inset: 30px; border: 1px solid rgba(0,255,170,0.25); border-radius: 50%; }
+        .mag-arc { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
+        .mag-arc-1 { border-top-color: var(--green); border-right-color: rgba(0,255,170,0.3); }
+        .mag-arc-2 { inset: 20px; border-bottom-color: rgba(0,255,170,0.5); border-left-color: rgba(0,255,170,0.2); }
+        .mag-radar {
+            position: absolute; inset: 0; border-radius: 50%;
+            background: conic-gradient(from 0deg, transparent 60%, rgba(0,255,170,0.06) 80%, rgba(0,255,170,0.35) 100%);
+            clip-path: circle(50%);
+        }
+        .mag-cross { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 80px; height: 80px; }
+        .mag-cross::before, .mag-cross::after { content: ''; position: absolute; background: var(--green); border-radius: 1px; }
+        .mag-cross::before { top: 50%; left: 0; width: 100%; height: 1.5px; transform: translateY(-50%); }
+        .mag-cross::after  { left: 50%; top: 0; height: 100%; width: 1.5px; transform: translateX(-50%); }
+        .mag-center-dot {
+            position: absolute; top:50%; left:50%; width: 10px; height: 10px;
+            background: var(--green); border-radius: 50%; transform: translate(-50%,-50%);
+            box-shadow: 0 0 16px var(--green);
+        }
+        .mag-label {
+            position: absolute; bottom: -50px; left: 50%; transform: translateX(-50%);
+            font-family: var(--font-mono); font-size: 14px; color: var(--green);
+            letter-spacing: 4px; white-space: nowrap; text-shadow: 0 0 12px var(--green);
+        }
+        #geo-magnifier.searching { opacity: 1; transition: opacity 0.10s ease; }
+        #geo-magnifier.searching .mag-arc-1 { animation: spinArc1 1.2s linear infinite; }
+        #geo-magnifier.searching .mag-arc-2 { animation: spinArc2 0.8s linear infinite reverse; }
+        #geo-magnifier.searching .mag-radar { animation: spinRadar 2s linear infinite; }
+        #geo-magnifier.searching .mag-label::after { content: 'ESCANEANDO...'; }
+        #geo-magnifier.found {
+            opacity: 0; transform: translateZ(260px) scale(4);
+            transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.1,0.9,0.2,1);
+        }
+        #geo-magnifier.found .mag-label::after { content: 'VAGA LOCALIZADA'; }
+        @keyframes spinArc1  { to { transform: rotate(360deg); } }
+        @keyframes spinArc2  { to { transform: rotate(-360deg); } }
+        @keyframes spinRadar { to { transform: rotate(360deg); } }
+
+        /* ===== SLIDES / MODAL ===== */
+        #ui-layer {
+            position: fixed; inset: 0; z-index: 200;
+            display: flex; justify-content: center; align-items: center;
+            pointer-events: none;
+        }
+        .slide-modal {
+            position: absolute;
+            width: min(1180px, 92vw);
+            max-height: 82vh; overflow-y: auto;
+            background: rgba(7, 10, 18, 0.82);
+            backdrop-filter: blur(36px) saturate(1.4);
+            -webkit-backdrop-filter: blur(36px);
+            border: 1px solid rgba(0,255,170,0.15);
+            border-top: none; border-radius: 16px;
+            opacity: 0; transform: scale(0.92) translateY(36px);
+            transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2,0.8,0.2,1);
+        }
+        .slide-modal.active { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
+        .modal-top-bar { height: 5px; background: linear-gradient(90deg, var(--green), rgba(0,255,170,0.2)); position: relative; z-index: 1; }
+        .slide-modal::after {
+            content: ''; position: absolute; bottom: 0; right: 0;
+            width: 120px; height: 120px;
+            background: radial-gradient(circle at 100% 100%, rgba(0,255,170,0.05) 0%, transparent 60%);
+            pointer-events: none;
+        }
+        .modal-body { padding: 2.6rem 3.6rem 3rem; position: relative; z-index: 1; }
+        .modal-header {
+            display: flex; align-items: flex-start; gap: 28px;
+            margin-bottom: 2rem; padding-bottom: 1.4rem;
+            border-bottom: 1px solid rgba(255,255,255,0.07);
+        }
+        .slide-number {
+            font-family: var(--font-hud);
+            font-size: 3.6rem; color: var(--green); font-weight: 700;
+            line-height: 1; flex-shrink: 0; text-shadow: 0 0 30px rgba(0,255,170,0.5);
+        }
+        .header-text { display: flex; flex-direction: column; gap: 6px; }
+        .header-label {
+            font-family: var(--font-mono); font-size: .7rem; color: var(--text-dim);
+            text-transform: uppercase; letter-spacing: 3px;
+        }
+        h1 { font-size: 2.6rem; font-weight: 700; color: #fff; margin: 0; line-height: 1.1; }
+
+        ul.topic-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 1.05rem; }
+        ul.topic-list li {
+            font-size: 1.4rem; font-weight: 400; color: #c4cde0;
+            padding-left: 2.6rem; position: relative; line-height: 1.55;
+        }
+        ul.topic-list li::before {
+            content: "▸"; position: absolute; left: 0; color: var(--green);
+            font-size: 1.1rem; top: 4px;
+        }
+        .highlight {
+            color: #fff; font-weight: 700;
+            background: rgba(0,255,170,0.1); padding: 1px 8px; border-radius: 4px;
+            border: 1px solid rgba(0,255,170,0.2);
+        }
+        strong { color: var(--text); font-weight: 700; }
+
+        .cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        .tech-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 10px; padding: 1.2rem 1.4rem;
+        }
+        .tech-card .card-icon { font-size: 1.8rem; margin-bottom: .6rem; }
+        .tech-card h3 {
+            font-size: .95rem; font-weight: 700; color: var(--green);
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: .45rem;
+        }
+        .tech-card p { font-size: .95rem; color: var(--text-dim); line-height: 1.45; }
+
+        /* fluxo numerado (slide 03) */
+        .flow-list { display: flex; flex-direction: column; gap: 0; }
+        .flow-step { display: flex; gap: 20px; align-items: flex-start; padding: 0; position: relative; }
+        .flow-step:not(:last-child)::after {
+            content: ''; position: absolute; left: 19px; top: 40px; bottom: -6px;
+            width: 2px; background: rgba(0,255,170,0.25);
+        }
+        .flow-num {
+            flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%;
+            background: rgba(0,255,170,0.12); border: 1px solid var(--green);
+            color: var(--green); font-family: var(--font-hud); font-weight: 700;
+            display: flex; align-items: center; justify-content: center; font-size: .95rem;
+            z-index: 1;
+        }
+        .flow-text { font-size: 1.28rem; color: #c4cde0; padding-bottom: 1.1rem; line-height: 1.45; }
+
+        .phase-list { display: flex; flex-direction: column; gap: 1.1rem; }
+        .phase-item { display: flex; align-items: center; gap: 20px; }
+        .phase-badge {
+            font-family: var(--font-mono); font-size: .72rem; font-weight: 700;
+            padding: 4px 12px; border-radius: 4px; flex-shrink: 0; width: 120px; text-align: center;
+            text-transform: uppercase;
+        }
+        .phase-badge.done { background: rgba(0,255,170,0.15); color: var(--green); border: 1px solid rgba(0,255,170,0.35); }
+        .phase-badge.wip  { background: rgba(245,197,24,0.12); color: var(--yellow); border: 1px solid rgba(245,197,24,0.35); }
+        .phase-badge.next { background: rgba(79,142,247,0.12); color: var(--blue); border: 1px solid rgba(79,142,247,0.35); }
+        .phase-text { font-size: 1.3rem; color: #c4cde0; }
+
+        /* ===== CAPA ===== */
+        .cover-slide { text-align: center; }
+        .cover-slide .modal-body { padding: 3.4rem 4rem; display: flex; flex-direction: column; align-items: center; gap: 1.8rem; }
+        .cover-tag {
+            font-family: var(--font-mono); font-size: .75rem; color: var(--text-dim);
+            letter-spacing: 4px; text-transform: uppercase;
+            background: rgba(255,255,255,0.04); padding: 6px 18px; border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .cover-title { font-family: var(--font-hud); font-size: 3.9rem; font-weight: 900; color: #fff; line-height: 1.1; letter-spacing: -1px; }
+        .cover-title .accent { color: var(--green); }
+        .cover-subtitle { font-size: 1.4rem; font-weight: 300; color: #7a8aa8; max-width: 760px; line-height: 1.6; }
+        .cover-divider { width: 80px; height: 2px; background: linear-gradient(90deg, transparent, var(--green), transparent); }
+        .cover-meta { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+        .cover-authors { font-family: var(--font-mono); font-size: .92rem; color: var(--text); letter-spacing: 1px; }
+        .cover-uni { font-size: .85rem; color: rgba(255,255,255,0.3); letter-spacing: 1px; }
+
+        /* ===== NAV ===== */
+        #nav-controls {
+            position: fixed; bottom: 28px; left: 0; right: 0; margin: 0 auto;
+            width: fit-content; display: flex; align-items: center; gap: 16px;
+            z-index: 300; background: rgba(5,8,16,0.85); padding: 12px 24px;
+            border-radius: 50px; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08);
+        }
+        .nav-btn {
+            background: transparent; border: none; color: var(--text-dim);
+            font-family: var(--font-hud); font-size: .75rem; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 2px; padding: 6px 14px; border-radius: 6px;
+            transition: color .2s, background .2s;
+        }
+        .nav-btn:hover { color: var(--green); background: rgba(0,255,170,0.07); }
+        .nav-btn:disabled { opacity: .3; cursor: not-allowed; }
+        #progress-indicator { font-family: var(--font-hud); font-size: .95rem; font-weight: 700; color: var(--yellow); min-width: 60px; text-align: center; }
+        .nav-divider { width: 1px; height: 24px; background: rgba(255,255,255,0.1); flex-shrink: 0; }
+        #key-hint { font-family: var(--font-mono); font-size: .6rem; color: rgba(255,255,255,0.2); letter-spacing: 2px; white-space: nowrap; }
+
+        #scan-flash { position: fixed; inset: 0; z-index: 150; background: rgba(0,255,170,0.04); pointer-events: none; opacity: 0; transition: opacity 0.08s ease; }
+        #scan-flash.active { opacity: 1; }
+
+        #stats-widget {
+            position: fixed; top: 72px; right: 24px;
+            font-family: var(--font-mono); font-size: .7rem;
+            background: rgba(5,8,16,0.8); backdrop-filter: blur(14px);
+            border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 14px 18px;
+            z-index: 300; display: flex; flex-direction: column; gap: 10px;
+        }
+        .stat-row { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+        .stat-label { color: var(--text-dim); letter-spacing: 1px; }
+        .stat-val { font-weight: 700; }
+        .stat-val.green { color: var(--green); }
+        .stat-val.red   { color: var(--red);   }
+        .stat-val.yellow{ color: var(--yellow); }
+
+        /* ===== DADOS COM FONTE (base cientifica) ===== */
+        sup.cite {
+            font-family: var(--font-mono); font-size: .58em; font-weight: 700;
+            color: var(--yellow); margin-left: 3px; vertical-align: super;
+        }
+        .data-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+            margin: 0 0 1.5rem;
+        }
+        .data-grid.g3 { grid-template-columns: repeat(3, 1fr); }
+        .data-card {
+            background: rgba(0,255,170,0.04);
+            border: 1px solid rgba(0,255,170,0.16);
+            border-radius: 10px; padding: .9rem 1rem;
+            display: flex; flex-direction: column; gap: .3rem;
+        }
+        .data-num {
+            font-family: var(--font-hud); font-weight: 700;
+            font-size: clamp(1.25rem, 1.9vw, 1.85rem);
+            color: var(--green); line-height: 1.05; text-shadow: 0 0 22px rgba(0,255,170,0.35);
+        }
+        .data-num small { font-size: .55em; letter-spacing: 1px; }
+        .data-lbl { font-size: .84rem; color: #c4cde0; line-height: 1.35; }
+        .data-card .data-src {
+            font-family: var(--font-mono); font-size: .62rem; color: var(--text-dim);
+            letter-spacing: .5px; margin-top: auto; padding-top: .35rem;
+        }
+        .src-line {
+            margin-top: 1.5rem; padding-top: .8rem;
+            border-top: 1px solid rgba(255,255,255,0.07);
+            font-family: var(--font-mono); font-size: .68rem; line-height: 1.6;
+            color: var(--text-dim);
+        }
+        .src-line b { color: rgba(255,255,255,0.55); font-weight: 700; letter-spacing: 1px; }
+
+        /* ===== SLIDE DE REFERENCIAS ===== */
+        .ref-group { margin-bottom: 1.25rem; }
+        .ref-group h3 {
+            font-family: var(--font-mono); font-size: .7rem; font-weight: 700;
+            color: var(--green); text-transform: uppercase; letter-spacing: 2px;
+            margin-bottom: .6rem; padding-bottom: .35rem;
+            border-bottom: 1px solid rgba(0,255,170,0.15);
+        }
+        .ref-item {
+            display: flex; gap: 12px; font-size: .82rem; line-height: 1.5;
+            color: #b6c0d4; padding: .3rem 0;
+        }
+        .ref-item .n {
+            font-family: var(--font-mono); font-size: .72rem; font-weight: 700;
+            color: var(--yellow); flex-shrink: 0; width: 22px; text-align: right;
+        }
+        .ref-item i { color: #8fa0bd; }
+        @media (max-width: 1100px) {
+            .data-grid, .data-grid.g3 { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-height: 800px) {
+            .data-card { padding: .7rem .8rem; }
+            .data-lbl { font-size: .78rem; }
+        }
+        .ref-note {
+            margin-top: .4rem; font-size: .78rem; color: var(--text-dim);
+            line-height: 1.55; background: rgba(255,255,255,0.03);
+            border-left: 2px solid rgba(0,255,170,0.3); padding: .7rem .9rem; border-radius: 0 6px 6px 0;
+        }
+    
+        #presenter-badge{position:fixed;bottom:86px;left:24px;z-index:1000;color:var(--green);font:12px var(--font-mono);background:#11141eee;padding:10px 14px;border:1px solid var(--asphalt-line);border-radius:6px;max-width:90vw}
+        #speaker-notes{position:fixed;inset:15% 8%;z-index:10000;background:#11141ef8;border:1px solid var(--green);padding:28px;overflow:auto;font:clamp(17px,2vw,24px)/1.7 var(--font-main);border-radius:12px;white-space:pre-wrap}
+        #speaker-notes[hidden]{display:none}
+        #demo-link{position:fixed;right:24px;bottom:86px;z-index:1000;color:var(--green);font:12px var(--font-mono);background:#11141eee;padding:10px;border:1px solid var(--asphalt-line);border-radius:6px}
+        @media(max-width:700px){#presenter-badge{bottom:105px;font-size:10px}#demo-link{bottom:145px}}
+    </style>
+</head>
+<body>
+
+<div id="hud-top">
+    <div class="hud-logo">Smart<span>Parking</span> IoT</div>
+    <div class="hud-slide-id" id="slide-id-hud">CAPA</div>
+</div>
+
+<div id="stats-widget" aria-label="Cenário ilustrativo, sem conexão com a API"><div style="font-size:9px;color:var(--text-dim);margin-bottom:8px">CENÁRIO ILUSTRATIVO</div>
+    <div class="stat-row"><span class="stat-label">VAGAS LIVRES</span><span class="stat-val green" id="st-free">15</span></div>
+    <div class="stat-row"><span class="stat-label">OCUPADAS</span><span class="stat-val red" id="st-occ">9</span></div>
+    <div class="stat-row"><span class="stat-label">TOTAL</span><span class="stat-val yellow">24</span></div>
+</div>
+
+<div id="scan-flash"></div>
+
+<div id="universe">
+    <div id="camera-rig">
+        <div id="parking-map">
+            <div id="mall-facade">
+                <div class="facade-windows" id="facade-windows"></div>
+                <div class="mall-logo-wrap">
+                    <div class="mall-logo">SMART MALL</div>
+                    <div class="mall-tagline">IoT Parking System</div>
+                </div>
+            </div>
+            <div id="main-corridor"><div id="crosswalk"></div></div>
+            <div id="geo-magnifier">
+                <div class="mag-ring-outer"></div>
+                <div class="mag-ring-inner"></div>
+                <div class="mag-arc mag-arc-1"></div>
+                <div class="mag-arc mag-arc-2"></div>
+                <div class="mag-radar"></div>
+                <div class="mag-cross"></div>
+                <div class="mag-center-dot"></div>
+                <div class="mag-label"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="presenter-badge"></div>
+<a id="demo-link" href="http://localhost:3001/hardware" target="_blank" rel="noopener">Abrir protótipo ↗</a>
+<aside id="speaker-notes" hidden></aside>
+<div id="ui-layer">
+
+    <!-- CAPA -->
+    <div class="slide-modal cover-slide active">
+        <div class="modal-top-bar"></div>
+        <div class="modal-body">
+            <div class="cover-tag">Trabalho de Conclusão de Curso · Engenharia da Computação</div>
+            <div class="cover-title">Sistema de <span class="accent">Alocação Dinâmica</span><br>de Vagas via IoT</div>
+            <div class="cover-subtitle">
+                Sensores em tempo real integrados à cancela, identificação por placa (LPR),
+                realocação automática e orientação ao motorista, da entrada à saída.
+            </div>
+            <div class="cover-divider"></div>
+            <div class="cover-meta">
+                <div class="cover-authors">LEANDRO KLAUS SANTOS LIMA &nbsp;·&nbsp; PAULO YGOR ANDRADE OLIVEIRA &nbsp;·&nbsp; YANNE PORTELA OSÓRIO</div>
+                <div class="cover-uni">UNINORTE · 2026 · Orientadora: Márcia Priscila Pimentel da Silva</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 01 PROBLEMA -->
+    <div class="slide-modal">
+        <div class="modal-top-bar"></div>
+        <div class="modal-body">
+            <div class="modal-header">
+                <span class="slide-number">01</span>
+                <div class="header-text"><span class="header-label">Contexto</span><h1>O Problema</h1></div>
+            </div>
+            <div class="data-grid">
+                <div class="data-card">
+                    <div class="data-num">21<small> DIAS/ANO</small></div>
+                    <div class="data-lbl">é o que o morador de capital brasileira perde no trânsito — cerca de <strong>2 h por dia</strong> a caminho do trabalho, da escola ou das compras</div>
+                    <div class="data-src">CNDL/SPC Brasil · <i>Pesquisa Mobilidade Urbana 2022</i><sup class="cite">1</sup></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-num">52<small>%</small></div>
+                    <div class="data-lbl">dos brasileiros <strong>já desistiram de comprar</strong> em um estabelecimento por falta de estacionamento</div>
+                    <div class="data-src">CNDL/SPC Brasil/Sebrae · <i>Impactos da Mobilidade Urbana no Varejo</i><sup class="cite">2</sup></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-num">1.071.465</div>
+                    <div class="data-lbl">vagas de estacionamento em <strong>658 shoppings</strong> no Brasil, que recebem 471 milhões de visitas por mês</div>
+                    <div class="data-src">Abrasce · <i>Censo Brasileiro de Shopping Centers</i><sup class="cite">3</sup></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-num">1.042.973</div>
+                    <div class="data-lbl">veículos em <strong>Manaus</strong> ao fim de 2025 — 79% da frota do Amazonas, cerca de 1 veículo para cada 2,2 habitantes</div>
+                    <div class="data-src">Detran-AM, via <i>Em Tempo</i><sup class="cite">5</sup></div>
+                </div>
+            </div>
+            <ul class="topic-list">
+                <li>As <strong>"luzes de teto"</strong> atuais são passivas: indicam se há vaga, mas <span class="highlight">não reservam nem direcionam</span> o motorista.</li>
+                <li>E se alguém ocupa a vaga que ele viu livre, <span class="highlight">ele recomeça do zero</span>.</li>
+                <li>O problema é de <strong>demanda</strong>, não de obra: a frota de Manaus cresceu <span class="highlight">119% em uma década</span>, enquanto a população cresceu 27%<sup class="cite">5</sup> — reflexo da substituição do transporte coletivo pelo individual documentada pelo Ipea.<sup class="cite">4</sup></li>
+            </ul>
+            <div class="src-line"><b>FONTES:</b> [1] CNDL/SPC Brasil/Sebrae, <i>Pesquisa Mobilidade Urbana 2022</i> · [2] CNDL/SPC Brasil/Sebrae, <i>Impactos da Mobilidade Urbana no Varejo</i> · [3] Abrasce, <i>Censo Brasileiro de Shopping Centers</i> · [5] Detran-AM / IMMU, em "Frota de 1,3 milhão de veículos pressiona trânsito e desafia mobilidade em Manaus" (<i>Em Tempo</i>) — lista completa no slide 12.</div>
+        </div>
+    </div>
+
+    <!-- 02 SOLUÇÃO -->
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+<div class="modal-header"><span class="slide-number">02</span><div class="header-text"><span class="header-label">Objetivo geral e objetivos específicos</span><h1>Objetivos do trabalho</h1></div></div>
+<ul class="topic-list"><li><strong>Objetivo geral:</strong> integrar presença, identidade e alocação para manter a orientação ao motorista.</li><li><strong>Detectar:</strong> presença por ESP32 e identidade por leitura de placa.</li><li><strong>Decidir:</strong> confirmação temporizada, realocação e fila FIFO.</li><li><strong>Acompanhar:</strong> entrada, painel e aplicativo atualizados em tempo real.</li><li><strong>Preservar:</strong> tickets, vínculos e histórico em banco local.</li></ul>
+<div class="src-line">SMART PARKING · TCC · Protótipo físico e verificação de software. Detalhes e referências no artigo e no guia do protótipo.</div>
+</div></div>
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+<div class="modal-header"><span class="slide-number">03</span><div class="header-text"><span class="header-label">Pesquisa aplicada · Design Science Research</span><h1>Método e recorte do protótipo</h1></div></div>
+<ul class="topic-list"><li><strong>Etapas:</strong> requisitos, arquitetura, implementação e verificação do artefato.</li><li><strong>Bancada física:</strong> A-01, A-02 e A-03, com um ESP32 e sensor por vaga.</li><li><strong>Identificação:</strong> webcam fixa na A-02; entrada cadastrada pelo operador.</li><li><strong>Modo separado:</strong> 36 vagas lógicas para simulação de fluxo e lotação.</li><li><strong>Evidências:</strong> distinguir asserções de software de medições físicas.</li></ul>
+<div class="src-line">SMART PARKING · TCC · Protótipo físico e verificação de software. Detalhes e referências no artigo e no guia do protótipo.</div>
+</div></div>
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+    <div class="modal-header"><span class="slide-number">04</span><div class="header-text"><span class="header-label">Tecnologia conectada</span><h1>Sensoriamento e Identificação</h1></div></div>
+    <div class="cards-grid">
+<div class="tech-card"><div class="card-icon">📡</div><h3>Presença na vaga</h3><p>Sensoriamento ultrassônico identifica a presença de um veículo e alimenta o estado da vaga.</p></div>
+<div class="tech-card"><div class="card-icon">⚙️</div><h3>ESP32 + Wi-Fi</h3><p>Três nós independentes: A-01, A-02 e A-03; um ESP32 e sensor em cada vaga.</p></div>
+<div class="tech-card"><div class="card-icon">🚘</div><h3>Identificação por placa</h3><p>Webcam fixa na A-02 com OCR; entrada cadastrada pelo operador. Regiões da imagem são uma alternativa configurável.</p></div>
+<div class="tech-card"><div class="card-icon">📨</div><h3>Comunicação MQTT</h3><p>Estado, validade, distância e identificação do dispositivo. Sem eco gera erro; heartbeat a cada 15 s.</p></div>
+<div class="tech-card"><div class="card-icon">⏱️</div><h3>Confirmação inteligente</h3><p>Presença breve é descartada. A ocupação é confirmada após o intervalo configurado.</p></div>
+<div class="tech-card"><div class="card-icon">🔄</div><h3>Atualização em tempo real</h3><p>O backend reúne presença e identidade para atualizar reservas, painel e aplicativo.</p></div>
+</div>
+    <div class="src-line">ARQUITETURA: o sensor informa presença; a identificação informa o veículo; o servidor aplica as regras de alocação e realocação. ESP32 [15]; MQTT [12].</div>
+    </div></div>
+
+    <!-- 05 ARQUITETURA -->
+    <div class="slide-modal">
+        <div class="modal-top-bar"></div>
+        <div class="modal-body">
+            <div class="modal-header">
+                <span class="slide-number">05</span>
+                <div class="header-text"><span class="header-label">Stack</span><h1>Arquitetura Tecnológica</h1></div>
+            </div>
+            <div class="cards-grid">
+                <div class="tech-card"><div class="card-icon">📡</div><h3>Hardware</h3><p>Três ESP32 e três sensores; webcam USB fixa na A-02, conectada ao notebook.</p></div>
+                <div class="tech-card"><div class="card-icon">📨</div><h3>Mensageria</h3><p>MQTT — padrão <span class="highlight">OASIS</span> e ISO/IEC 20922<sup class="cite">12</sup>; broker <i>aedes</i> embarcado no processo Node.js.</p></div>
+                <div class="tech-card"><div class="card-icon">⚙️</div><h3>Backend</h3><p>Node.js + <span class="highlight">NestJS</span> (TypeScript): alocação, confirmação de ocupação, realocação e fila.</p></div>
+                <div class="tech-card"><div class="card-icon">🔄</div><h3>Tempo Real</h3><p>WebSocket (RFC 6455<sup class="cite">13</sup>) atualiza o painel e o <span class="highlight">app do motorista</span> sem recarregar.</p></div>
+                <div class="tech-card"><div class="card-icon">🧠</div><h3>Estado & Dados</h3><p>SQLite local: tickets, vagas, fila, eventos, telemetria e recuperação de estado; backup consistente.</p></div>
+                <div class="tech-card"><div class="card-icon">🖥️</div><h3>Frontend</h3><p><span class="highlight">Next.js / React</span>: painel, cancela e app do motorista.</p></div>
+            </div>
+            <div class="src-line"><b>POR QUE MQTT E NÃO HTTP:</b> o MQTT é um protocolo <i>publish/subscribe</i> leve, projetado para dispositivos restritos e redes instáveis (M2M/IoT), padronizado pela OASIS e publicado como ISO/IEC 20922:2016<sup class="cite">12</sup>. O WebSocket<sup class="cite">13</sup> resolve outro problema: empurrar o estado do servidor para o navegador e para o celular sem <i>polling</i>. O uso de MQTT com sensores de vaga já aparece na literatura nacional<sup class="cite">7</sup>.</div>
+        </div>
+    </div>
+
+    <!-- 06 SIMULAÇÃO -->
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+<div class="modal-header"><span class="slide-number">06</span><div class="header-text"><span class="header-label">Integração com periféricos</span><h1>Contrato e segurança da leitura</h1></div></div>
+<ul class="topic-list"><li><strong>MQTT:</strong> dispositivo, vaga, status, validade e distância; tópico validado.</li><li><strong>Presença:</strong> cinco leituras no firmware e 10 s de confirmação no servidor.</li><li><strong>Vacância:</strong> 120 s antes de reofertar a vaga, com comunicação válida.</li><li><strong>Falha:</strong> sem eco ou sem mensagem recente, não oferecer a vaga.</li><li><strong>Recuperação:</strong> preservar tickets e aguardar leitura ao vivo após reinício.</li></ul>
+<div class="src-line">SMART PARKING · TCC · Protótipo físico e verificação de software. Detalhes e referências no artigo e no guia do protótipo.</div>
+</div></div>
+    <div class="slide-modal">
+        <div class="modal-top-bar"></div>
+        <div class="modal-body">
+            <div class="modal-header">
+                <span class="slide-number">07</span>
+                <div class="header-text"><span class="header-label">Tempo Real</span><h1>Placa, Vaga Ocupada e Realocação</h1></div>
+            </div>
+            <ul class="topic-list">
+                <li><strong>Ocorrência operacional:</strong> um veículo estaciona na vaga <span class="highlight">reservada de outro cliente</span>.</li>
+                <li>O sensor espera <strong>10 s</strong>, a câmera identifica a <span class="highlight">placa (LPR)</span> e o sistema atualiza os dois lados: quem parou vê no app a vaga onde está; o dono da reserva é <span class="highlight">realocado para a vaga livre mais próxima</span>.</li>
+                <li><strong>Se houver disponibilidade, realocação imediata.</strong> Com o pátio lotado, o cliente entra na <span class="highlight">fila</span> e recebe a próxima que liberar.</li>
+                <li><strong>Gestão de disponibilidade:</strong> realocação quando há vaga livre e <span class="highlight">fila organizada para a próxima liberação</span> quando o pátio está cheio.</li>
+            </ul>
+            <div class="src-line"><b>LACUNA QUE ATACAMOS:</b> os trabalhos brasileiros examinados<sup class="cite">7</sup><sup class="cite">8</sup><sup class="cite">9</sup> <b>detectam e informam</b> a ocupação, não detalham, nas análises deste projeto, o caso de a vaga atribuída ser tomada por outro veículo. Nossa contribuição é exatamente esse tratamento: identificação por placa<sup class="cite">10</sup> + realocação automática em tempo real, mantendo a orientação ao cliente.</div>
+        </div>
+    </div>
+
+    <!-- 08 APP DO MOTORISTA -->
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+<div class="modal-header"><span class="slide-number">08</span><div class="header-text"><span class="header-label">Roteiro da bancada física</span><h1>Ensaio do fluxo integrado</h1></div></div>
+<ul class="topic-list"><li><strong>Conferir:</strong> três sensores disponíveis no diagnóstico.</li><li><strong>Entrada:</strong> cadastrar ABC1D23 → A-01 e DEF2G34 → A-02.</li><li><strong>Conflito:</strong> levar o cartão ABC1D23 à A-02 e confirmar presença + identidade.</li><li><strong>Resposta:</strong> atualizar a vaga de DEF2G34 automaticamente no app.</li><li><strong>Saída:</strong> vacância, histórico e backup. Relatar os resultados realmente observados.</li></ul>
+<div class="src-line">SMART PARKING · TCC · Protótipo físico e verificação de software. Detalhes e referências no artigo e no guia do protótipo.</div>
+</div></div>
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+<div class="modal-header"><span class="slide-number">09</span><div class="header-text"><span class="header-label">Resultados computacionais</span><h1>Verificações de software</h1></div></div>
+<ul class="topic-list"><li><strong>Regressão:</strong> nove cenários e 141 asserções do núcleo operacional.</li><li><strong>Integração:</strong> clientes MQTT/HTTP e atualização por Socket.IO.</li><li><strong>Falhas:</strong> erro de sensor, desconexão e suspensão das contagens.</li><li><strong>Persistência:</strong> recuperação de tickets e fila após reinício; backup íntegro.</li><li><strong>Alcance:</strong> verificação do software; não representa acurácia medida do sensor ou OCR.</li></ul>
+<div class="src-line">SMART PARKING · TCC · Protótipo físico e verificação de software. Detalhes e referências no artigo e no guia do protótipo.</div>
+</div></div>
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+<div class="modal-header"><span class="slide-number">10</span><div class="header-text"><span class="header-label">Alcance do protótipo</span><h1>Limitações e cuidados</h1></div></div>
+<ul class="topic-list"><li><strong>Cobertura:</strong> uma webcam fixa identifica o ponto configurado.</li><li><strong>Sem identidade:</strong> a presença pode ser associada ao titular da reserva.</li><li><strong>Montagem:</strong> revisão do sensor, zona cega, alvo e interferência precisam de ensaio.</li><li><strong>Acesso:</strong> rede privada e placas fictícias; sem autorização completa por usuário.</li><li><strong>Resultados:</strong> benefícios de circulação e desempenho comercial não foram medidos.</li></ul>
+<div class="src-line">SMART PARKING · TCC · Protótipo físico e verificação de software. Detalhes e referências no artigo e no guia do protótipo.</div>
+</div></div>
+    <div class="slide-modal"><div class="modal-top-bar"></div><div class="modal-body">
+<div class="modal-header"><span class="slide-number">11</span><div class="header-text"><span class="header-label">Integração verificável</span><h1>Conclusão e contribuição</h1></div></div>
+<ul class="topic-list"><li><strong>Contribuição:</strong> relacionar presença, identidade e ticket para atualizar a orientação.</li><li><strong>Implementação:</strong> três nós físicos configuráveis e interfaces em tempo real.</li><li><strong>Regras:</strong> confirmação, realocação e fila sobre o mesmo núcleo operacional.</li><li><strong>Dados:</strong> SQLite com recuperação de estado, histórico, telemetria e backup.</li><li><strong>Validação:</strong> evidências computacionais e roteiro físico com alcance explícito.</li></ul>
+<div class="src-line">SMART PARKING · TCC · Protótipo físico e verificação de software. Detalhes e referências no artigo e no guia do protótipo.</div>
+</div></div>
+    <div class="slide-modal">
+        <div class="modal-top-bar"></div>
+        <div class="modal-body">
+            <div class="modal-header">
+                <span class="slide-number">12</span>
+                <div class="header-text"><span class="header-label">Base científica</span><h1>Referências</h1></div>
+            </div>
+
+            <div class="ref-group">
+                <h3>Fontes brasileiras — o problema e o mercado</h3>
+                <div class="ref-item"><span class="n">1</span><span>CONFEDERAÇÃO NACIONAL DE DIRIGENTES LOJISTAS (CNDL); SPC BRASIL; SEBRAE. <i>Pesquisa Mobilidade Urbana 2022</i>. Brasília, 2022. (800 entrevistados nas capitais.)</span></div>
+                <div class="ref-item"><span class="n">2</span><span>CNDL; SPC BRASIL; SEBRAE. <i>Impactos da Mobilidade Urbana no Varejo</i>. Brasília. Divulgada em "Pesquisa: estacionamentos rotativos impactam diretamente no resultado das vendas do comércio", <i>SEGS</i>, 31 maio 2022.</span></div>
+                <div class="ref-item"><span class="n">3</span><span>ASSOCIAÇÃO BRASILEIRA DE SHOPPING CENTERS (ABRASCE). <i>Censo Brasileiro de Shopping Centers</i> / <i>Números do Setor</i>. São Paulo, 2025.</span></div>
+                <div class="ref-item"><span class="n">4</span><span>PEREIRA, R. H. M. <i>et al.</i> <i>Tendências e desigualdades da mobilidade urbana no Brasil I: o uso do transporte coletivo e individual</i>. Texto para Discussão n. 2673. Brasília: Ipea, 2021.</span></div>
+                <div class="ref-item"><span class="n">5</span><span>RODRIGUES, P. <i>Frota de 1,3 milhão de veículos pressiona trânsito e desafia mobilidade em Manaus</i>. Portal Em Tempo, Manaus, 2026. (Dados do Detran-AM e do IMMU.)</span></div>
+                <div class="ref-item"><span class="n">6</span><span>BRASIL. Ministério dos Transportes. SENATRAN. <i>Estatísticas — Frota de Veículos</i>. Brasília, 2025.</span></div>
+            </div>
+
+            <div class="ref-group">
+                <h3>Estado da arte — pesquisa brasileira em estacionamento inteligente</h3>
+                <div class="ref-item"><span class="n">7</span><span>CASTRO, M. R. O.; TEIXEIRA, M. A.; NAKAMURA, L. H. V.; MENEGUETTE, R. I. <i>Gerenciamento automático de vagas em estacionamentos baseado em redes de sensores sem fio para ITS</i>. In: I Workshop de Computação Urbana (CoUrb), SBRC. Porto Alegre: SBC, 2017.</span></div>
+                <div class="ref-item"><span class="n">8</span><span>NASCIMENTO JUNIOR, G. L.; SOUZA JUNIOR, V.; CEZÁRIO, A. L. O.; BORGES, J. E. V. <i>Sistema de Gerenciamento de um Estacionamento Inteligente utilizando sensores de efeito Hall</i>. Revista Eletrônica de Iniciação Científica em Computação (REIC/SBC), v. 18, n. 2, 2020.</span></div>
+                <div class="ref-item"><span class="n">9</span><span>COELHO, E. J.; CARVALHO, I. S.; FERREIRA, T. R. M.; RAMOS, C. A. <i>Vaga Fácil: sistema embarcado para gerenciamento de estacionamentos</i>. Revista Científica da UNIFENAS, 2023.</span></div>
+                <div class="ref-item"><span class="n">10</span><span>LAROCA, R.; SEVERO, E.; ZANLORENSI, L. A.; OLIVEIRA, L. S.; GONÇALVES, G. R.; SCHWARTZ, W. R.; MENOTTI, D. <i>A Robust Real-Time Automatic License Plate Recognition Based on the YOLO Detector</i>. In: International Joint Conference on Neural Networks (IJCNN), 2018. (UFPR/UFMG; avaliado em placas brasileiras.)</span></div>
+            </div>
+
+            <div class="ref-group">
+                <h3>Legislação brasileira</h3>
+                <div class="ref-item"><span class="n">11</span><span>BRASIL. <i>Lei nº 13.709, de 14 de agosto de 2018</i> — Lei Geral de Proteção de Dados Pessoais (LGPD). Brasília: Presidência da República, 2018.</span></div>
+            </div>
+
+            <div class="ref-group">
+                <h3>Normas técnicas e documentação (sem equivalente nacional)</h3>
+                <div class="ref-item"><span class="n">12</span><span>OASIS. <i>MQTT Version 3.1.1 — OASIS Standard</i>, 2014. (A versão 3.1.1 é a norma ISO/IEC 20922:2016.)</span></div>
+                <div class="ref-item"><span class="n">13</span><span>FETTE, I.; MELNIKOV, A. <i>RFC 6455: The WebSocket Protocol</i>. IETF, 2011.</span></div>
+                <div class="ref-item"><span class="n">14</span><span>ELECFREAKS. <i>Ultrasonic Ranging Module HC-SR04 — Datasheet</i>.</span></div>
+                <div class="ref-item"><span class="n">15</span><span>ESPRESSIF SYSTEMS. <i>ESP32 Series Datasheet</i>.</span></div>
+                <div class="ref-item"><span class="n">16</span><span>GERLOUGH, D. L.; HUBER, M. J. <i>Traffic Flow Theory: A Monograph</i>. TRB Special Report 165. Washington: Transportation Research Board, 1975.</span></div>
+            </div>
+
+            <div class="ref-note">
+                <b>Nota metodológica:</b> os números de ocupação, permanência média e realocações exibidos no painel
+                são gerados pelo próprio sistema durante a simulação e persistidos em banco — não são estimativas.
+                As referências 1 a 6 dimensionam o problema e o mercado; não medem o desempenho do protótipo.
+                As referências 12 a 16 são normas e documentação técnica de referência, para as quais
+                não existe publicação nacional equivalente.
+            </div>
+        </div>
+    </div>
+
+</div><!-- /ui-layer -->
+
+<div id="nav-controls">
+    <button class="nav-btn" id="btn-prev" onclick="navigate(-1)" disabled>← VOLTAR</button>
+    <span id="progress-indicator">CAPA</span>
+    <button class="nav-btn" id="btn-next" onclick="navigate(1)">AVANÇAR →</button>
+    <div class="nav-divider"></div>
+    <div class="hud-chip"><div class="dot"></div>SLIDES LOCAIS</div>
+    <div class="hud-chip"><div class="dot" style="background:var(--yellow); box-shadow:0 0 8px var(--yellow)"></div>CENÁRIO ILUSTRATIVO</div>
+    <div class="hud-chip"><div class="dot" style="background:var(--blue); box-shadow:0 0 8px var(--blue)"></div>T: FALAS</div>
+    <div class="nav-divider"></div>
+    <span id="key-hint">← → SETAS</span>
+</div>
+
+<script>
+const mapEl    = document.getElementById('parking-map');
+const magnifier= document.getElementById('geo-magnifier');
+const slides   = document.querySelectorAll('.slide-modal');
+const progEl   = document.getElementById('progress-indicator');
+const cameraRig= document.getElementById('camera-rig');
+const hudId    = document.getElementById('slide-id-hud');
+const btnPrev  = document.getElementById('btn-prev');
+const btnNext  = document.getElementById('btn-next');
+const flash    = document.getElementById('scan-flash');
+
+const MAP_CX = 4500, MAP_CY = 2400;
+
+const spots = [];
+const startX   = -3300;
+const spacingX = 600;
+const yTop     = -620;
+const yBot     = 620;
+
+// umas vagas ja ocupadas (vermelhas), espalhadas nas duas fileiras
+const occupiedIds = new Set([1, 4, 6, 9, 12, 15, 18, 21, 22]);
+
+const facadeWin = document.getElementById('facade-windows');
+for (let i = 0; i < 22; i++) { const w = document.createElement('div'); w.className = 'facade-window'; facadeWin.appendChild(w); }
+
+// 12 colunas x 2 fileiras = 24 vagas no total
+for (let i = 0; i < 12; i++) {
+    createSpot(i * 2,     startX + i * spacingX, yTop, 'top-row');
+    createSpot(i * 2 + 1, startX + i * spacingX, yBot, 'bottom-row');
+}
+
+function createSpot(id, x, y, rowClass) {
+    spots.push({ id, x, y });
+    const div = document.createElement('div');
+    div.className = `spot-container ${rowClass}`;
+    div.style.left = `${MAP_CX + x}px`;
+    div.style.top  = `${MAP_CY + y}px`;
+    const led = document.createElement('div');
+    const isOcc = occupiedIds.has(id);
+    led.className = `led-indicator ${isOcc ? 'ocupada' : 'inativa'}`;
+    led.id = `led-${id}`;
+    const label = document.createElement('div');
+    label.className = 'spot-label';
+    label.textContent = String(id + 1).padStart(2, '0');
+    const car = document.createElement('div');
+    car.className = 'car-icon';
+    div.appendChild(led); div.appendChild(label); div.appendChild(car);
+    mapEl.appendChild(div);
+}
+
+function updateStats() {
+    const free = document.querySelectorAll('.led-indicator.inativa, .led-indicator.alvo').length;
+    const occ  = document.querySelectorAll('.led-indicator.ocupada').length;
+    document.getElementById('st-free').textContent = free;
+    document.getElementById('st-occ').textContent  = occ;
+}
+updateStats();
+
+// embaralha as vagas livres e pega uma pra cada slide
+const allFreeSpots = Array.from({length: 24}, (_, i) => i).filter(id => !occupiedIds.has(id));
+for (let i = allFreeSpots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [allFreeSpots[i], allFreeSpots[j]] = [allFreeSpots[j], allFreeSpots[i]];
+}
+const slideToSpot = allFreeSpots.slice(0, slides.length);
+const presenters = ["Yanne Portela Osório", "Yanne Portela Osório", "Yanne Portela Osório", "Yanne Portela Osório", "Leandro Klaus Santos Lima", "Leandro Klaus Santos Lima", "Leandro Klaus Santos Lima", "Leandro Klaus Santos Lima", "Leandro Klaus Santos Lima", "Paulo Ygor Andrade Oliveira", "Paulo Ygor Andrade Oliveira", "Paulo Ygor Andrade Oliveira", "Paulo Ygor Andrade Oliveira"];
+const speakerNotes = ["Boa noite, membros da banca. Somos Yanne Portela Osório, Leandro Klaus Santos Lima e Paulo Ygor Andrade Oliveira. Apresentamos o Smart Parking, um sistema de alocação dinâmica de vagas com Internet das Coisas e realocação em tempo real. O trabalho conecta a presença detectada na vaga, a identificação do veículo e a orientação ao motorista. Eu apresento o problema, os objetivos e o método; Leandro explica a implementação e o protótipo; Paulo apresenta a verificação, as limitações e a conclusão.", "Informar que há uma vaga livre não garante que ela continuará disponível quando o motorista chegar. Outro veículo pode ocupá-la durante o deslocamento, e uma indicação estática deixa de orientar corretamente. Nosso problema é manter a relação entre o motorista e a vaga atribuída mesmo quando a ocupação muda. Os estudos citados contextualizam a dificuldade de estacionar. Eles não são resultados medidos pela nossa equipe.", "O objetivo geral é integrar sensoriamento, identificação e alocação para manter a indicação de uma vaga ao motorista. Os objetivos específicos são detectar presença por ESP32, receber placas por reconhecimento de imagem, confirmar a ocupação antes de decidir, tratar conflitos por realocação ou fila e manter o acompanhamento nas interfaces. O critério de escolha da vaga é uma ordem configurada do pátio. Não calculamos uma rota por GPS nem a distância percorrida pelo veículo.", "O trabalho é uma pesquisa aplicada, orientada pela Design Science Research. Partimos dos requisitos, implementamos o artefato e verificamos os contratos e cenários do software. O protótipo físico utiliza três vagas instrumentadas. O cenário lógico com 36 vagas permanece em um modo separado de simulação, usado para exercitar lotação e fila. Assim, distinguimos a verificação computacional dos ensaios de sensores e de reconhecimento de imagem. Leandro vai explicar como as partes se comunicam.", "Cada vaga possui um ESP32 WROOM de 30 pinos e uma sonda ultrassônica. TRIG usa GPIO 5 e ECHO usa GPIO 18, com adequação de nível quando o retorno é de 5 volts. O firmware filtra cinco leituras concordantes e transmite também distância e diagnóstico. Para a bancada com uma webcam, a configuração de referência é a câmera fixa na A-02, com cartões de placas fictícias voltados para ela. A entrada pode ser cadastrada pelo operador. Isso permite verificar presença nas três vagas e identificação na A-02; não significa cobertura visual automática de todo o pátio.", "O ESP32 transmite por MQTT ao broker Aedes do servidor. A webcam é processada no notebook por Python, OpenCV e EasyOCR e envia a placa por HTTP. NestJS concentra as regras; Next.js apresenta entrada, painel, aplicativo e diagnóstico; Socket.IO distribui as atualizações. O banco adotado é SQLite, no disco local do notebook. Agora ele mantém tickets, vagas, fila, histórico, telemetria e um estado de recuperação gravado em transação. Não é necessário instalar PostgreSQL ou um banco nas placas. O backup é criado pela API do SQLite.", "A mensagem MQTT identifica o dispositivo, a vaga, o estado, a validade e a distância. O servidor confere esses campos e o tópico. Presença inicia a confirmação de dez segundos; ausência após ocupação inicia a vacância de cento e vinte segundos. Falta de eco gera erro, não uma vaga livre. Se o dispositivo ficar sem comunicação, a vaga deixa de ser oferecida e as contagens são suspensas. Depois de um reinício, o vínculo do ticket é recuperado, mas a condição física precisa ser reconfirmada por uma mensagem ao vivo. O diagnóstico mostra o que foi realmente recebido.", "Considere ABC1D23 com reserva na A-01 e DEF2G34 na A-02. Se ABC1D23 ocupar a A-02 e a câmera informar essa identidade, o servidor associa o ocupante à vaga usada e procura outra vaga para DEF2G34. A reserva anterior do primeiro veículo pode se tornar a alternativa do segundo. Se não houver vaga disponível com sensor válido, o ticket prejudicado entra em fila FIFO. A próxima liberação atende essa fila. Uma placa identificada sem ticket também permite reconhecer o conflito; sem identidade, a presença pode ser atribuída ao titular da reserva, o que continua sendo uma limitação.", "Na execução física, começamos no diagnóstico e conferimos os três sensores. Cadastramos os dois cartões na entrada e abrimos seus tickets. Uma presença breve deve ser descartada. Em seguida, o cartão ABC1D23 é levado à A-02, junto do alvo detectável pelo ultrassom. A leitura da placa e a confirmação de presença devem provocar a realocação do segundo ticket. Depois, mostramos saída, contagem de vacância e histórico. Esta é a sequência preparada para o ensaio; os resultados de bancada apresentados precisam corresponder ao que foi efetivamente executado. Se usarmos a simulação como contingência, ela será identificada como simulação.", "A verificação computacional cobre alocação, repetição de leitura, falso positivo, ordem de chegada de placa e presença, realocação, saída, lotação e fila. A suíte original executa nove cenários com cento e quarenta e uma asserções. A verificação específica do modo físico usa clientes MQTT e HTTP e acompanha Socket.IO, além de verificar falhas, backup e recuperação após reinício. Esses resultados confirmam o comportamento do software na configuração testada. Eles não são uma medição da precisão dos sensores nem da taxa de acerto da câmera.", "O protótipo tem três vagas e uma webcam. A câmera fixa identifica somente o ponto configurado; os outros pontos dependem de cadastro e associação à reserva. O uso de regiões da mesma imagem exige enquadramento e legibilidade suficientes. A revisão do sensor precisa ser confirmada para definir distâncias e níveis elétricos. As consultas e os canais gerais não possuem autorização completa por usuário, por isso a bancada usa rede privada e placas fictícias. Não afirmamos redução de tempo de busca ou desempenho comercial sem ensaios que comprovem esses efeitos.", "A contribuição é reunir presença, identidade e vínculo com ticket para manter a orientação ao motorista quando a ocupação muda. A implementação dispõe de três nós físicos configuráveis, contratos de integração, realocação e fila, interfaces em tempo real e persistência local com recuperação e backup. A evolução da verificação computacional para o ensaio físico utiliza o mesmo núcleo de regras, mas exige validar a montagem e a leitura dos cartões. O trabalho oferece um artefato e um procedimento verificável, com suas capacidades e limitações explicitadas.", "As referências incluem pesquisas sobre estacionamentos, reconhecimento de placas e documentação dos protocolos e dispositivos. Elas fundamentam o projeto e estão detalhadas no artigo. Encerramos destacando a integração entre sensoriamento, identificação, persistência e atualização da orientação ao motorista. Agradecemos à banca e à nossa orientadora, Márcia Priscila Pimentel da Silva. Estamos à disposição para perguntas e para detalhar a implementação e os ensaios realizados."];
+const slideLabels = ['CAPA','01','02','03','04','05','06','07','08','09','10','11','REF'];
+
+let currentIndex = 0;
+let navigationVersion = 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function navigate(dir) {
+    const next = currentIndex + dir;
+    if (next < 0 || next >= slides.length) return;
+    const version = ++navigationVersion;
+
+    slides[currentIndex].classList.remove('active');
+
+    if (currentIndex < slideToSpot.length) {
+        const oldId = slideToSpot[currentIndex];
+        const oldLed = document.getElementById(`led-${oldId}`);
+        if (oldLed && oldLed.classList.contains('alvo')) oldLed.classList.replace('alvo', 'inativa');
+    }
+
+    currentIndex = next;
+    updateNav();
+    await wait(120);
+    if (version !== navigationVersion) return;
+
+    const spotId   = slideToSpot[currentIndex] ?? slideToSpot[0];
+    const targetSpot = spots.find(s => s.id === spotId);
+
+    const led = document.getElementById(`led-${spotId}`);
+    if (led && !led.classList.contains('ocupada')) led.className = 'led-indicator alvo';
+    updateStats();
+
+    magnifier.style.left = `${MAP_CX + targetSpot.x}px`;
+    magnifier.style.top  = `${MAP_CY + targetSpot.y}px`;
+    magnifier.className  = '';
+    void magnifier.offsetWidth;
+    magnifier.classList.add('searching');
+
+    let zLevel = (currentIndex === 0) ? -2200 : 760;
+    let tilt   = (currentIndex === 0) ?  62   : 54;
+    cameraRig.style.transform =
+        `translateZ(${zLevel}px) rotateX(${tilt}deg) translate3d(${-targetSpot.x}px, ${-targetSpot.y * 0.6}px, 0)`;
+
+    await wait(850);
+    if (version !== navigationVersion) return;
+
+    flash.classList.add('active');
+    setTimeout(() => flash.classList.remove('active'), 90);
+    magnifier.classList.replace('searching', 'found');
+    await wait(120);
+    if (version !== navigationVersion) return;
+
+    slides[currentIndex].classList.add('active');
+}
+
+function updateNav() {
+    document.getElementById('presenter-badge').textContent = presenters[currentIndex] + ' · Smart Parking';
+    document.getElementById('speaker-notes').textContent = presenters[currentIndex] + '\n\n' + speakerNotes[currentIndex] + '\n\n[T para ocultar]';
+    progEl.textContent = slideLabels[currentIndex] ?? `${currentIndex}`;
+    hudId.textContent  = slideLabels[currentIndex] ?? `${currentIndex}`;
+    btnPrev.disabled   = currentIndex === 0;
+    btnNext.disabled   = currentIndex === slides.length - 1;
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 't') { const notes = document.getElementById('speaker-notes'); notes.hidden = !notes.hidden; return; }
+    if (e.key === 'Escape') { document.getElementById('speaker-notes').hidden = true; return; }
+    if (!document.getElementById('speaker-notes').hidden) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); navigate(1); }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); navigate(-1); }
+});
+
+// começa na capa
+const initSpot = spots.find(s => s.id === slideToSpot[0]);
+document.getElementById(`led-${initSpot.id}`).classList.replace('inativa','alvo');
+updateStats();
+cameraRig.style.transition = 'none';
+cameraRig.style.transform  = `translateZ(-2200px) rotateX(62deg) translate3d(${-initSpot.x}px,${-initSpot.y*0.6}px,0)`;
+setTimeout(() => { cameraRig.style.transition = 'transform 0.9s cubic-bezier(0.77,0,0.18,1)'; }, 60);
+updateNav();
+</script>
+</body>
+</html>

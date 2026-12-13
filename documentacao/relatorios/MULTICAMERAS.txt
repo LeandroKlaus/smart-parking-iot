@@ -1,0 +1,40 @@
+LEITOR MULTICAMERA - 9 de dezembro de 2026
+
+Implementacao:
+- Entrada --cameras com cameras USB e pontos ou arquivos de regioes.
+- Uma captura independente por camera, um frame atual por camera.
+- Um modelo OCR compartilhado em thread, alternando pontos.
+- Historico de confirmacao separado por ponto e por reconexao.
+- HTTP independente com fila limitada a uma placa pendente por ponto.
+- Resultados vencidos (>2 s) ou de sessao anterior nao sao enviados.
+- Janelas independentes com estado e FPS real; ESC/fechar encerra conjunto.
+- Captura tenta reconectar sem bloquear outras cameras.
+- Padrao multicamera 640x480/30 FPS solicitados; parametros para 720p.
+- Modo single original otimizado preservado.
+- Menu C configura cameras e abre previa; M inicia reconhecimento.
+- Nenhuma dependencia adicional.
+
+Validacao:
+- Seis testes isolados passaram: configuracao sem duplicatas, regioes
+  relativas ao JSON, camera bloqueada independente, OCR lento sem fila
+  e sem mistura de pontos/placas, HTTP lento/cooldown, descarte de resultados
+  antigos e anteriores a reconexao.
+- Sintaxe PowerShell e CLI Python verificadas.
+- Duas cameras reais, 1280x720: aproximadamente 10/5 FPS simultaneos.
+  Individualmente em 720p, em outro momento: aproximadamente 8,8/3,9 FPS.
+  Medicoes exploratorias, nao benchmark controlado.
+- Duas cameras reais 640x480: aproximadamente 30/30 FPS sem OCR.
+- Previa com duas janelas reais e encerramento automatico: OK.
+- Ensaio 15 s com captura e OCR reais 640x480: aproximadamente 30/15 FPS,
+  sete chamadas OCR, 1,408 s de media por chamada; pontos entrada e A-02
+  com captura online no monitoramento isolado.
+- No ensaio real, todas as funcoes HTTP foram substituidas. Nenhum ticket
+  ou leitura foi enviado ao banco operacional para estes testes.
+- Ainda e necessario conferir a legibilidade dos cartoes reais em cada
+  enquadramento; nao foi declarada precisao OCR da bancada.
+
+Os testes reais usaram o arquivo de EXEMPLO com cameras 0/1. Nao foi
+salvo um mapeamento operacional presumindo qual webcam observa cada ponto.
+O usuario deve configurar esse mapeamento visualmente com a opcao C.
+
+Guia: documentacao/guias/MULTIPLAS_CAMERAS.md

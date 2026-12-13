@@ -1,0 +1,54 @@
+CORRECAO DA INICIALIZACAO E PREPARACAO DO ENSAIO FISICO
+Data: 9 de dezembro de 2026
+
+Causa: D:\sp-allinone nao tinha a pasta pacote. O inicializador parava
+antes da inicializacao por nao encontrar ZIP e SHA256.
+
+Restauracao: ZIP, SHA256 e LEIA-ME copiados da instalacao local verificada.
+SHA256 conferido antes e depois da copia:
+9F10B066C32E0B7DEBE9113911325451A33FDCB50E4E13FA90105FC7A73801FE
+Nenhuma alteracao no conteudo do ZIP ou no banco operacional.
+
+Ajustes:
+- Mensagem do inicializador identifica os caminhos ausentes.
+- Selecao visual de webcam antes do OCR; N proxima, S usar, ESC cancelar.
+- Leitor verifica servidor em modo hardware antes de iniciar OCR.
+- Menu: 7 abre FLUXO_COMPLETO_BANCADA.md; D abre diagnostico.
+- Firmware informa resposta/distancia de cada leitura valida e avisa apos
+  cinco leituras sem eco, inclusive na inicializacao.
+- Compilacao/upload usa build temporario separado do Arduino IDE.
+- Preparacao preserva core Espressif e biblioteca existentes.
+- Reconfiguracao faz backup de config.h e do sketch existente.
+- Wi-Fi domestico autorizado marcado como Privado; regra existente
+  SmartParking-Bancada-TCP confirmada habilitada, Private, TCP 1883/3000/3001,
+  RemoteAddress LocalSubnet. Nao alterado o perfil do adaptador CliOrt.
+- Gerados tres sketches privados A-01/A-02/A-03 no perfil do usuario,
+  usando configuracao Wi-Fi local existente, IP 192.168.0.4 e credenciais
+  locais do servidor. Nenhuma senha copiada ao pendrive.
+- Arquivos modificados sincronizados para a instalacao local; substituidos
+  guardados em .codex-backups\bancada-20261209-221030 nessa instalacao.
+
+Verificacoes executadas:
+- Inicializador de D e da instalacao C: PRONTO, hardware.
+- HTTP 200 no painel, /hardware, /cancela e /app.
+- Python 3.11.9 e consulta somente leitura ao SQLite: OK.
+- Firmware compilado com Espressif 4.0.0: 972409 bytes / RAM 50128 bytes.
+  Configuracao de exemplo isolada; nenhuma gravacao USB.
+- Sintaxe PowerShell e Python do seletor: OK.
+- Windows reconhece Brio 100 e HD User Facing. Captura real sem salvar
+  imagens: OK nos indices 0 e 1; 2 e 3 indisponiveis.
+- Previa interativa aberta para escolha visual pelo usuario; OCR depende
+  da selecao. Nao foram enviados eventos ficticios para testar o banco.
+
+Pendencias observadas de bancada:
+- Nenhum ESP32 reconhecido em porta USB; COM3/COM4 eram Bluetooth.
+- API informava sensores A-01/A-02/A-03 indisponiveis e cameras offline
+  antes da abertura do seletor. A-01 tinha contato antigo; nao atual.
+- SQLite sem tickets; A-01 cooldown, A-02 e A-03 free. Livre no banco nao
+  significa disponivel sem leitura valida e recente.
+- Necessario conectar cabo de dados, gravar cada sketch correspondente,
+  obter eco valido do fundo/alvo e confirmar MQTT no diagnostico.
+- Reconhecimento real dos cartoes, realocacao e saida ainda exigem o ensaio
+  com os alvos fisicos conforme o guia; nao foram declarados aprovados.
+
+Guia principal: documentacao\guias\FLUXO_COMPLETO_BANCADA.md.

@@ -1,0 +1,43 @@
+SMART PARKING — ORGANIZAÇÃO DAS PASTAS
+Data: 9 de dezembro de 2026
+
+Aplicada à origem D:\sp-allinone e à instalação local em
+%LOCALAPPDATA%\SmartParkingPrototipo\projeto.
+
+Foram movidos 41 arquivos em cada cópia, preservando as pastas de código
+backend, frontend, sensors e ferramentas. Na raiz ficam README.md e
+INICIAR.cmd, além dos arquivos de configuração e das pastas do projeto.
+
+atalhos: arquivos CMD de uso diário.
+scripts: comandos PowerShell.
+testes: verificações JavaScript.
+documentacao\guias: montagem, integração e uso deste computador.
+documentacao\artigo: Word, monografia e referências.
+documentacao\relatorios: registros históricos e resultados da preparação.
+apresentacao: slides, falas, guia de estudo e cartões de placas.
+pacote: ZIP portátil, SHA-256 e instruções do pacote.
+
+Os scripts agora resolvem os caminhos pela raiz do projeto, independente
+da pasta de onde forem executados. Links dos guias, atalhos CMD, importações
+dos testes e a referência aos slides no VS Code foram ajustados.
+
+VERIFICAÇÕES
+- 15 links locais e nove arquivos CMD conferidos em cada cópia.
+- Menu aberto e encerrado pela opção 0.
+- Sintaxe PowerShell aprovada nas duas cópias e JavaScript conferido.
+- Inicializador local funcionando com a pasta pacote reorganizada.
+- Consulta SQLite somente leitura executada pelas novas pastas.
+- 46 asserções aprovadas em banco temporário isolado.
+- Firmware compilado pela estrutura local com configuração de exemplo:
+  734561 bytes de programa; 44784 bytes de variáveis globais. Sem upload.
+- ZIP, SHA-256, artigo Word e HTML mantidos byte a byte, conforme hashes.
+- Banco operacional e credenciais preservados fora da pasta reorganizada.
+
+As cópias anteriores dos arquivos e o mapa de movimentação ficam em
+.codex-backups\organizacao-<data-hora> dentro de cada raiz. O ZIP permanece
+no novo caminho, sem alteração de conteúdo; seu hash consta no mapa.
+
+Para começar: abra INICIAR.cmd na pasta principal.
+Guia atualizado: documentacao\guias\GUIA_DESTE_COMPUTADOR.md.
+Os relatórios históricos preservam os caminhos registrados na época;
+para uso atual, siga o README e o guia reorganizado.

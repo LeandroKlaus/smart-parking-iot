@@ -1,0 +1,41 @@
+SMART PARKING — REVISÃO DO PROTÓTIPO
+Data: 8 de dezembro de 2026
+
+IMPLEMENTAÇÃO
+
+- APP_MODE=hardware: A-01, A-02 e A-03. APP_MODE=demo: 36 vagas e outro banco. Comandos de simulação e reset não operam no modo físico.
+- MQTT valida tópico, setor, vaga, identidade e formato. O firmware informa presença, validade, distância, sinal Wi-Fi, tempo ligado, sequência e limiar. Publica na mudança e a cada 15 s; Last Will informa desconexão.
+- Ausência persistente de eco é erro. Sem mensagem recente por 45 s, a vaga não é ofertada; contagens são suspensas e vínculos preservados. Reconexão e reinício exigem leitura ao vivo, com intervalo de confirmação completo.
+- SQLite mantém tickets, vagas, fila, sequência, estado de recuperação, eventos e últimas 10.000 mensagens aceitas. O estado e suas tabelas espelho são transacionais. Transições centrais agrupam eventos e estado; as notificações de rede não possuem entrega transacional.
+- Banco físico em %LOCALAPPDATA%\SmartParkingPrototipo\smartparking-hardware.db no inicializador, fora da pasta da versão. Backup consistente pela API do SQLite. Modo de simulação usa arquivo separado.
+- Leitor Python: ponto fixo ou regiões não sobrepostas, duas leituras iguais consecutivas, reenvio quando a API responde com erro e heartbeat de câmera. Na configuração recomendada, webcam na A-02 e entrada cadastrada pelo operador. Não existe identificação visual das outras vagas nessa configuração.
+- Uma placa diferente sem ticket também pode reconhecer ocupação de uma reserva e realocar o titular. Sem identidade, a presença pode ser associada ao titular, mantendo uma limitação conhecida.
+- Painel físico sem ações de simulação; entrada aceita placa e recebe ticket emitido pelo leitor; app sem seletor demonstrativo de outros tickets no modo físico. Diagnóstico em /hardware exibe sensores, câmeras, mensagens, histórico e backup.
+- Interface ajusta o host da API ao endereço acessado pelo celular. Inicializador físico gera credenciais MQTT e chave HTTP fora do pacote. Consultas gerais e Socket.IO continuam sem autorização completa por usuário; não há criptografia de transporte.
+
+VERIFICAÇÕES EXECUTADAS
+
+1. TypeScript do backend: compilado. Arquivos compilados sincronizados em backend/dist e no ZIP.
+2. Frontend: verificação de tipos e build de produção aprovados. Rotas /, /app, /cancela, /demo e /hardware.
+3. verificar-integracao.mjs: nove cenários e 141 asserções aprovados em instância isolada de simulação, API 3100/MQTT 1983 e tempos de 1 s.
+4. verificar-demo.mjs: roteiro completo, oito etapas, realocação, saídas, 36 vagas livres, interrupção e reset aprovados na mesma instância de teste. A instância de teste foi encerrada.
+5. verificar-hardware.mjs: 46 asserções aprovadas em banco temporário, API 3300/MQTT 2883, tempos de 1 s e timeout de 3 s. Inclui bloqueio de simulação, validação, falha, desconexão, expiração de heartbeat, identificação sem ticket, recuperação da fila/tickets após queda e integridade do backup.
+6. Leitor Python: sintaxe aprovada e três testes locais de normalização/extração, configuração de regiões e transmissão HTTP com chave aprovados. Não foram executados OCR de imagens nem captura física de webcam.
+7. Navegador: cinco interfaces em 1440 e 390 pixels sem transbordamento horizontal; modo físico mostra três vagas sem leitura e não habilita simulação. Treze slides, treze falas, navegação e tecla de treino conferidos, sem exceções de JavaScript observadas.
+8. PowerShell: sintaxe dos inicializadores e preparador de câmera conferida. Pacote iniciado com Node incluído, API/MQTT ativos e Next.js em modo de produção nas portas padrão. A atualização de pacote utilizou o mesmo arquivo de banco fora da pasta da versão.
+9. Word: texto técnico alinhado, 376 parágrafos e nove tabelas. Propriedades, estrutura e partes internas fora do texto principal idênticas à versão existente no início desta revisão; autoria e títulos preservados. Aberto no Word sem reparo, Times New Roman 12 nos títulos e 22 páginas calculadas com o conteúdo atualizado. MONOGRAFIA.md sincronizado.
+10. ZIP: CRC e SHA-256 de 139 arquivos próprios conferidos. Não inclui bancos operacionais, .env, config.h com credenciais, Python ou modelos de OCR.
+
+APRESENTAÇÃO
+
+Treze slides e falas para a banca: Yanne apresenta capa e 01–03; Leandro, 04–08 e ensaio; Paulo, 09–12. Problema, objetivos, método, bancada, arquitetura/banco, contratos, realocação, ensaio, verificações, limites e conclusão. Tempos físicos de referência: ocupação 10 s; vacância 120 s. Resultados físicos só devem ser relatados depois de observados.
+
+TRABALHO FÍSICO A EXECUTAR PELA EQUIPE
+
+Confirmar modelo/revisão e pinagem dos sensores; conferir divisores, alimentação e cabos; compilar/gravar para a placa real; ajustar altura, alvo e limiar; verificar interferência entre as três sondas; preparar Python/modelos e ensaiar a webcam com os cartões; conferir acesso notebook/ESP32/celular na rede escolhida. Não há compilador Arduino instalado neste ambiente de revisão. A compilação do sketch para o alvo ESP32 e os ensaios físicos não foram executados.
+
+O preparador de câmera foi escrito e sua sintaxe conferida, mas a instalação de Python/PyTorch/modelos não foi executada. Ela exige uma versão compatível de Python e acesso à internet na preparação. As verificações computacionais não comprovam desempenho de sensoriamento, acurácia de OCR, validação de bancada ou prontidão comercial.
+
+GUIA E HISTÓRICO
+
+PROTOTIPO_FINAL.md contém peças, montagem com carrinhos, cartões para impressão, configuração, banco, backup e roteiro de ensaio. As versões anteriores desta revisão estão em C:\Users\lekla\AppData\Local\SmartParkingRevisao\antes-prototipo-20261208.zip. O arquivo original em Downloads não foi modificado.

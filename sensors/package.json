@@ -1,0 +1,7 @@
+{
+  "name": "smart-parking-sensors",
+  "version": "1.0.0",
+  "description": "Frota virtual de sensores ESP32 publicando via MQTT (para demo sem hardware)",
+  "scripts": { "start": "node virtual-sensors.js" },
+  "dependencies": { "mqtt": "^5.3.5" }
+}

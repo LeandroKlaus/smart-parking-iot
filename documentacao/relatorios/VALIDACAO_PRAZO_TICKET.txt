@@ -1,0 +1,43 @@
+SMART PARKING - PRAZO E ACESSO INDIVIDUAL
+Validacao e instalacao: 10/12/2026
+
+COMPORTAMENTO
+- Reserva: 120 segundos desde a emissao, persistidos no SQLite.
+- Sem estacionamento identificado: expira o ticket e remove sua reserva.
+- Confirmacao iniciada no prazo pode terminar sua janela de ate 10 segundos.
+- Vaga ocupada ou sem sensor valido nao e ofertada por causa da expiracao.
+- Sensor e placa identificada confirmam o estacionamento no modo fisico.
+- Ticket estacionado continua ativo ate a saida da vaga.
+- Contagem regressiva e duracao total no acompanhamento individual.
+- Duracao congela na saida ou no vencimento original.
+- QR individual com token; APIs, paginas e eventos operacionais restritos.
+
+VALIDACAO
+- 32 verificacoes de prazo, recuperacao, presenca/identidade e isolamento.
+- 46 verificacoes de integracao do modo fisico.
+- 12 verificacoes de alertas e endereco LAN.
+- Navegador: QR, contagens, realocacao, som e bloqueio operacional.
+- Navegador: expiracao e cronometro final congelado.
+- Compilacao TypeScript e build de producao aprovados.
+- Producao isolada: chave definida em runtime, acesso local, QR e bloqueio LAN.
+- Instalacao ativa: cancela local, proxy, bloqueio remoto, QR de ticket
+  existente e rejeicao de token invalido aprovados, sem emitir ticket de teste.
+
+INSTALACAO
+Runtime: %LOCALAPPDATA%\SPDemo\638F137AB850-hardware
+ZIP e .sha256 mantidos na pasta pacote de D:\sp-allinone e da copia instalada.
+SHA256: 638F137AB8501698778F6956390BEF09218CB296A768D60733FB3E6C8DB21888
+ZIP: CRC, 174 hashes do manifesto e arquivos vazios para extrator .NET validados.
+Banco operacional preservado, com backup consistente antes da migracao:
+%LOCALAPPDATA%\SmartParkingPrototipo\backups\smartparking-2026-12-10T04-42-33-461Z.db
+MQTT_USERNAME, MQTT_PASSWORD e HARDWARE_API_KEY permaneceram iguais.
+OPERATOR_KEY criado separadamente para a sessao local.
+Backup anterior do pacote em .codex-backups\prazo-ticket-20261210-004525.
+
+LIMITE DA CONFERENCIA FISICA
+Na conferencia final: 1 sensor pronto e 0 cameras online. Os ensaios automatizados
+usaram portas e banco isolados. A confirmacao real de placa requer iniciar os
+leitores pelo menu M e alinhar sensor/camera ao mesmo ponto de estacionamento.
+Nao foram simuladas leituras no banco operacional.
+
+GUIA: documentacao\guias\PRAZO_E_ACESSO_MOTORISTA.md

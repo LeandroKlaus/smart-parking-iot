@@ -1,0 +1,5 @@
+{
+  "resultado": "aprovado",
+  "assercoes": 46,
+  "bancoTemporario": "C:\\Users\\lekla\\AppData\\Local\\Temp\\sp-hardware-6D1f6E"
+}

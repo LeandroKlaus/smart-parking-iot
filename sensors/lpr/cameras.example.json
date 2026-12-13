@@ -1,0 +1,6 @@
+{
+  "cameras": [
+    {"camera": 0, "local": "entrada"},
+    {"camera": 1, "local": "A-02"}
+  ]
+}

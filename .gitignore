@@ -1,0 +1,58 @@
+node_modules/
+dist/
+.next/
+.env
+.env.local
+*.log
+.demo-logs/
+.setup/
+backend/smartparking-demo.db*
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+sensors/esp32/smart_parking/config.h
+
+SMART-PARKING-PORTATIL.zip
+SMART-PARKING-PORTATIL.zip.sha256
+
+# Configuracoes locais e credenciais
+.env
+.env.*
+!.env.example
+config.h
+config.h.*
+!config.example.h
+
+# Dependencias e arquivos gerados
+node_modules/
+_nm_lixo*/
+dist/
+.next/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+
+# Instaladores, caches e backups locais
+.setup/
+.codex-backups/
+.demo-logs/
+*.bak
+*.log
+
+# Bancos locais
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
+# Pacote distribuido separadamente
+SMART-PARKING-PORTATIL.zip
+SMART-PARKING-PORTATIL.zip.sha256
+
+# Arquivos temporarios do Office
+~$*

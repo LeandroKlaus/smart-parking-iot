@@ -1,0 +1,3 @@
+Backend isolado iniciado.
+Backend isolado iniciado.
+APROVADO: 33 verificacoes de prazo, identidade, cronometro, reinicio e acesso individual. Banco temporario: C:\Users\lekla\AppData\Local\Temp\SP-prazo-test-QZQF4V

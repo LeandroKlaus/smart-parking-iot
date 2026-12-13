@@ -1,0 +1,24 @@
+{
+  "docxSHA256": "69599bb272114070eb3ed893852fb19b9a0838349a39ba8f4618fe3005e52e98",
+  "pdfSHA256": "da1023b9a62408a7906f3972c00d999f807ccbd849886f008ac63da639948c65",
+  "paginasWord": 24,
+  "tabelas": 10,
+  "alteracoesZIP": [
+    "word/document.xml"
+  ],
+  "cenarios": 9,
+  "assercoes": 141,
+  "assercoesPorCenario": [
+    9,
+    8,
+    14,
+    13,
+    9,
+    12,
+    12,
+    53,
+    10
+  ],
+  "limpezaFinal": 1,
+  "todasSuitesContadas": 251
+}

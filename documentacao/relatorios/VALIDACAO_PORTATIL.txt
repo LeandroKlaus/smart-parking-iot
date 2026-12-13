@@ -1,0 +1,16 @@
+SMART PARKING — PACOTE PORTÁTIL DO PROTÓTIPO
+Data: 8 de dezembro de 2026
+
+Arquivo: SMART-PARKING-PORTATIL.zip
+SHA-256: 9F10B066C32E0B7DEBE9113911325451A33FDCB50E4E13FA90105FC7A73801FE
+Arquivos próprios conferidos por manifesto: 139.
+
+O pacote foi iniciado pelo APRESENTAR-NO-NOTEBOOK.ps1 -Modo hardware, usando runtime Node v24.12.0 incluído e Next.js com next start. API e Socket.IO: 3000; interface: 3001; MQTT: 1883. O diagnóstico devolveu APP_MODE hardware e três vagas. Sem sensores, nenhuma vaga foi considerada disponível.
+
+A atualização de uma edição para outra foi executada pelo próprio inicializador, preservando o banco estável em %LOCALAPPDATA%\SmartParkingPrototipo\smartparking-hardware.db. As credenciais foram mantidas em config.json, fora do ZIP e da pasta de versão. Não foram publicadas nem copiadas para o frontend.
+
+Cinco páginas conferidas no navegador, em larguras de computador e celular; modo físico bloqueia a simulação. O teste de acesso por IP do notebook verifica o ajuste de host da API. A imagem da câmera e as sondas não participaram desse teste.
+
+Os testes de integração usaram bancos temporários isolados e não injetaram leituras falsas no banco do protótipo. A aplicação física permanece iniciada em localhost:3001, aguardando periféricos.
+
+Python, PyTorch, modelos OCR e Arduino IDE/suporte ESP32 não são incluídos no pacote. Preparar essas ferramentas conforme PROTOTIPO_FINAL.md. A inicialização do software não comprova montagem, calibração ou reconhecimento de placas na webcam.

@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-13T01:11:18.102Z",
+  "api": "http://localhost:3100",
+  "broker": "mqtt://localhost:1983",
+  "settleMs": 1300,
+  "scenarios": [
+    "Alocação ordinal e idempotência da placa",
+    "Validação HTTP sem criar eventos inválidos",
+    "Reserva preservada e falso positivo",
+    "Placa anterior ao sensor e realocação por Socket.IO",
+    "Placa durante a confirmação",
+    "Placa posterior à ocupação e reavaliação",
+    "Saída, cooldown e reoferta",
+    "Lotação e atendimento FIFO após liberação",
+    "MQTT externo, payload inválido e identidade no payload"
+  ],
+  "scenarioResults": [
+    {
+      "name": "Alocação ordinal e idempotência da placa",
+      "assertions": 9,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Validação HTTP sem criar eventos inválidos",
+      "assertions": 8,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Reserva preservada e falso positivo",
+      "assertions": 14,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Placa anterior ao sensor e realocação por Socket.IO",
+      "assertions": 13,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Placa durante a confirmação",
+      "assertions": 9,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Placa posterior à ocupação e reavaliação",
+      "assertions": 12,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Saída, cooldown e reoferta",
+      "assertions": 12,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Lotação e atendimento FIFO após liberação",
+      "assertions": 53,
+      "includesInitialReset": true
+    },
+    {
+      "name": "MQTT externo, payload inválido e identidade no payload",
+      "assertions": 10,
+      "includesInitialReset": true
+    }
+  ],
+  "assertions": 141,
+  "cleanupAssertions": 1,
+  "scriptSHA256": "880b582f14d62bed2a182aaa85c2c037357030a6fbb5071dfb19420d327f14bf"
+}

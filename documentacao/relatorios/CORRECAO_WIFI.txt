@@ -1,0 +1,44 @@
+SMART PARKING — AJUSTE DE RECONEXÃO WI-FI
+Data: 9 de dezembro de 2026
+
+Ocorrência informada pelo usuário no ESP32:
+wifi:sta is connecting, return error
+
+O firmware anterior chamava WiFi.reconnect a cada três segundos quando
+WiFi.status ainda não indicava conexão. A tentativa inicial pode continuar
+em andamento nesse intervalo.
+
+Alterações no sketch externo sensors/esp32/smart_parking/smart_parking.ino:
+- Reconexão controlada pelo firmware, com até 30 segundos por tentativa.
+- Desconexão explícita e espera curta antes de reiniciar a tentativa.
+- Mensagens de conexão, IP do ESP32, motivo de desconexão e estado MQTT.
+- Credenciais exclusivamente no config.h, sem impressão de senhas.
+- As regras de leitura do sensor e o contrato MQTT foram mantidos.
+
+A cópia local recebeu config.h com os valores de Wi-Fi que o usuário já
+havia preenchido no código e as credenciais MQTT do config.json local.
+Na rede observada durante esta correção, o IPv4 do notebook é 192.168.0.4.
+A configuração local corresponde à vaga A-01. Não replicar esse mesmo
+identificador nas outras duas placas.
+
+As versões de suporte de placas foram alteradas desde a preparação inicial:
+o ambiente agora identifica esp32:esp32 4.0.0. A correção foi compilada
+nessa versão com configuração de exemplo isolada. A versão 2.0.17 citada
+nos relatórios anteriores corresponde à preparação daquela etapa.
+
+Também foi compilado o sketch local com o config.h preenchido, usando
+uma pasta de build separada: 971761 bytes de programa e 50120 bytes de
+variáveis globais. Nenhum upload. Servidor físico iniciado e porta MQTT
+1883 acessível localmente ao final da correção.
+
+O sketch anterior da cópia local, com as alterações do usuário, foi
+preservado em .codex-backups/wifi-<data-hora>, somente na cópia local.
+Nenhuma senha foi copiada para o pendrive.
+
+O ZIP do servidor não foi alterado: esta correção é do firmware externo.
+Para gravar, usar o sketch atualizado da pasta local ou os sketches
+individuais gerados pelo assistente atualizado.
+
+Compilação não comprova conexão com a rede nem funcionamento do sensor.
+Não foi realizado upload. O usuário deve reabrir o sketch atualizado,
+gravar na placa correta e observar as mensagens no Monitor Serial 115200.

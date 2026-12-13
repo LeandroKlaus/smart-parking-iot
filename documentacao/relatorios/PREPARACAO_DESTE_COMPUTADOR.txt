@@ -1,0 +1,98 @@
+SMART PARKING — PREPARAÇÃO DESTE COMPUTADOR
+Data: 9 de dezembro de 2026 (America/Manaus)
+
+INSTALAÇÃO LOCAL
+
+Origem preservada no pendrive: D:\sp-allinone.
+Projeto para usar sem pendrive:
+C:\Users\lekla\AppData\Local\SmartParkingPrototipo\projeto
+Atalho de pasta na área de trabalho: Smart Parking.
+
+Windows 10 x64. Pacote portátil original mantido, sem alterar ZIP ou SHA-256.
+SHA-256 da cópia local conferido:
+9F10B066C32E0B7DEBE9113911325451A33FDCB50E4E13FA90105FC7A73801FE
+
+O pacote foi extraído em:
+C:\Users\lekla\AppData\Local\SPDemo\9F10B066C32E-hardware
+
+VERSÕES EFETIVAMENTE CONFERIDAS
+
+Node do pacote: 24.12.0 (não exige Node/npm global).
+NestJS do pacote: 10.4.22.
+Next.js do pacote: 14.2.35.
+better-sqlite3 do pacote: 11.10.0.
+Python instalado para este usuário: 3.11.9 x64.
+Ambiente virtual: %LOCALAPPDATA%\SmartParkingPrototipo\python.
+EasyOCR: 1.7.2.
+OpenCV: cv2 5.1.0, com GUI WIN32UI.
+PyTorch: 2.15.0+cpu.
+NumPy: 2.4.6.
+Arduino IDE: 2.3.11; assinatura Arduino SA válida; 6379 arquivos extraídos e tamanhos conferidos.
+Arduino CLI: 1.6.0.
+Suporte ESP32: 2.0.17.
+PubSubClient: 2.8.0 (identificado como 2.8 pelo compilador).
+
+O Arduino IDE fica em:
+%LOCALAPPDATA%\SmartParkingPrototipo\tools\arduino-ide-2.3.11
+ABRIR-ARDUINO.cmd abre esse executável e ajusta ELECTRON_RUN_AS_NODE somente no processo do atalho.
+Índice oficial Espressif configurado no CLI e no IDE.
+
+DADOS E REDE
+
+Banco físico: %LOCALAPPDATA%\SmartParkingPrototipo\smartparking-hardware.db.
+Credenciais geradas: %LOCALAPPDATA%\SmartParkingPrototipo\config.json.
+Backup consistente criado pela API e conferido com PRAGMA quick_check: OK; três vagas.
+Dados ficam fora da pasta de código e da pasta extraída da versão do pacote.
+Nenhum ticket fictício ou leitura simulada foi inserido no banco físico.
+
+Regra de firewall aplicada após autorização explícita do usuário:
+Nome: SmartParking-Bancada-TCP.
+TCP: 1883, 3000, 3001.
+Perfil: Private.
+Origem: LocalSubnet.
+O perfil da rede atual não foi modificado. Na bancada, conferir o perfil da rede confiável e isolamento de clientes.
+
+VERIFICAÇÕES CONCLUÍDAS NESTA PREPARAÇÃO
+
+1. Inicializador físico e interface HTTP funcionando nas portas 3000/3001; MQTT na 1883.
+2. API informa hardware, três vagas, confirmação de 10 s e vacância de 120 s.
+3. Sem periféricos, as três vagas permanecem sem sensor pronto e não disponíveis para entrada.
+4. Inicializador da cópia em C: reconhece o mesmo banco e as mesmas credenciais.
+5. verificar-hardware.mjs aprovado: 46 asserções em banco temporário, usando dependências do pacote e portas 3300/2883. O script encerrou a instância de teste.
+6. Consulta SQLite e rejeição de escrita verificadas no novo consultor. Tkinter carregado e janela de teste criada/fechada.
+7. Backup por API concluído e integridade da cópia conferida.
+8. Importações OpenCV/EasyOCR/PyTorch aprovadas; operação de tensor executada na CPU.
+9. Dois modelos EasyOCR baixados, hashes esperados conferidos e carregamento aprovado com download_enabled=False.
+10. OCR em imagem sintética: texto bruto ABCID23, normalizado para ABC1D23 pelo leitor. Sem captura de webcam e sem envio HTTP. Não representa acurácia em cartões físicos.
+11. Arduino IDE abriu e o processo foi observado respondendo. A interface não foi usada para gravar hardware.
+12. Firmware compilado para esp32:esp32:esp32 em cópia temporária com config.h de exemplo: 734561 bytes de programa e 44784 bytes de variáveis globais. Nenhum upload.
+13. Sintaxe dos novos scripts PowerShell e dos arquivos Python envolvidos conferida.
+
+AJUSTES E LIMITES DA PREPARAÇÃO
+
+As dependências de desenvolvimento encontradas no pendrive estavam incompletas. A operação usa as dependências completas do ZIP. A cópia local não inclui node_modules de desenvolvimento nem instala npm global. Não foi declarado pronto um ambiente para recompilar backend/frontend a partir do código-fonte.
+
+A primeira tentativa automática de baixar os modelos OCR sofreu interrupção. PREPARAR-MODELOS.ps1 permite retomar o download e conferir os modelos; PREPARAR-CAMERA.ps1 agora chama esse auxiliar. As bibliotecas e os modelos foram posteriormente carregados com sucesso.
+
+A compilação direta da referência sem config.h local não encontrou as definições SP_: o nome config.h pode coincidir com cabeçalhos do SDK. VERIFICAR-FIRMWARE.ps1 valida o sketch em cópia temporária com config.example.h explicitamente copiado como config.h. O firmware original foi preservado. Os sketches operacionais gerados por CONFIGURAR-PLACAS.cmd têm seu próprio config.h.
+
+Não foram modificados backend, frontend, artigo Word, slides, firmware ou dados operacionais para inventar resultados. Novos atalhos, utilitários, guia e preparadores ficam fora do ZIP. O banco físico foi criado nesta máquina; não houve importação de banco do computador anterior.
+
+FALTA CONFERIR COM AS PEÇAS E A REDE DEFINITIVA
+
+O usuário informou que nenhum ESP32 ou webcam estava conectado e que a rede atual não será a rede da bancada.
+
+- Revisão, modo e ligações do AJ-SR04M; resistores, alimentação, alvo e interferência.
+- Nome/senha do Wi-Fi de 2,4 GHz e IPv4 do notebook na rede definitiva.
+- Executar CONFIGURAR-PLACAS.cmd nessa rede para gerar A-01, A-02 e A-03 individualmente.
+- Identificar a COM real de cada placa, instalar driver específico somente se necessário e fazer upload.
+- Conectar webcam, conferir permissões e índice e reconhecer os cartões físicos.
+- Validar comunicação dos três conjuntos e acesso pelo celular.
+- Executar e registrar o ensaio físico completo.
+
+COMO COMEÇAR
+
+Abra o atalho Smart Parking da área de trabalho.
+Leia GUIA_DESTE_COMPUTADOR.md para o passo a passo detalhado.
+Inicie INICIAR-PROTOTIPO.cmd; consulte o banco com ABRIR-BANCO.cmd.
+O servidor físico foi deixado iniciado ao final da preparação.
