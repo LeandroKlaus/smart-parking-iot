@@ -1,4 +1,4 @@
-Backend isolado iniciado (retenção de placas = 3 s).
-Backend isolado iniciado (retenção de placas = 3 s).
-
-Retenção de placas: 20 asserções aprovadas.
+Backend isolado iniciado (retenção de placas = 3 s).
+Backend isolado iniciado (retenção de placas = 3 s).
+
+Retenção de placas: 20 asserções aprovadas.
