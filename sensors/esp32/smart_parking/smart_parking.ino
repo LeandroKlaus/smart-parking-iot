@@ -1,5 +1,5 @@
 /* Smart Parking — nó físico individual, ESP32 WROOM 30 pinos.
- * TRIG GPIO 5; ECHO GPIO 18 com divisor para ECHO de 5 V; GND comum.
+ * TRIG GPIO 5; ECHO GPIO 18 ligado direto (sensor alimentado a 3,3 V na bancada; com ECHO de 5 V, usar divisor 1k/2k); GND comum.
  * Biblioteca PubSubClient. Configurar config.h a partir de config.example.h.
  * Não há geração de placas nem identificação por imagem no ESP32.
  */
