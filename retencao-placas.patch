@@ -1,0 +1,252 @@
+diff --git a/.env.example b/.env.example
+index 3742d88..a3f7b2b 100644
+--- a/.env.example
++++ b/.env.example
+@@ -9,6 +9,9 @@ OCCUPANCY_CONFIRM_SECONDS=10
+ RESERVATION_SECONDS=120
+ DEBOUNCE_SECONDS=120
+ SENSOR_TIMEOUT_SECONDS=45
++# Retenção de placas: descarta a placa 24 h após a saída/expiração do ticket; varredura a cada 1 h.
++PLATE_RETENTION_SECONDS=86400
++PLATE_PURGE_INTERVAL_SECONDS=3600
+ # Configurar ambos para autenticar ESP32 e cliente MQTT do servidor.
+ MQTT_USERNAME=
+ MQTT_PASSWORD=
+diff --git a/backend/src/db/db.service.ts b/backend/src/db/db.service.ts
+index 7523033..1b87f3f 100644
+--- a/backend/src/db/db.service.ts
++++ b/backend/src/db/db.service.ts
+@@ -22,6 +22,8 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
+     this.db.pragma('journal_mode = WAL');
+     this.db.pragma('synchronous = FULL');
+     this.db.pragma('busy_timeout = 5000');
++    // Apagar de verdade: o conteúdo removido (ex.: placas descartadas) é sobrescrito no arquivo.
++    this.db.pragma('secure_delete = ON');
+     this.db.exec(`
+       CREATE TABLE IF NOT EXISTS parking_events (
+         id          INTEGER PRIMARY KEY AUTOINCREMENT,
+@@ -75,6 +77,11 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
+     this.db.prepare('DELETE FROM hardware_readings WHERE id <= (SELECT MAX(id)-10000 FROM hardware_readings)').run();
+   }
+ 
++  // Retenção de placas: apaga as leituras de placa (LPR) anteriores ao instante informado.
++  purgeLprReadings(beforeMs: number): number {
++    return this.db.prepare(`DELETE FROM hardware_readings WHERE source = 'lpr' AND receivedAt <= ?`).run(beforeMs).changes;
++  }
++
+   recentReadings(limit = 100) {
+     return this.db.prepare('SELECT * FROM hardware_readings ORDER BY id DESC LIMIT ?').all(limit);
+   }
+diff --git a/backend/src/parking/parking.service.ts b/backend/src/parking/parking.service.ts
+index e1f24d4..8b156b2 100644
+--- a/backend/src/parking/parking.service.ts
++++ b/backend/src/parking/parking.service.ts
+@@ -40,6 +40,10 @@ interface PendingConfirm {
+ // nao dispara (o carro passa pela camera e leva uns segundos pra parar)
+ const PLATE_TTL_MS = 30_000;
+ 
++// Retenção de placas (LGPD): depois que o ticket é encerrado (saída ou expiração) e passa o prazo
++// PLATE_RETENTION_SECONDS (padrão 24 h), a placa é trocada por este texto.
++const PLATE_REMOVED = 'REMOVIDA';
++
+ // coracao do sistema: segura o estado das vagas na memoria, acha a vaga mais
+ // perto, cuida da confirmacao de ocupacao (10s) e do debounce de vacancia, e
+ // cuida da parte de placa (LPR): se alguem parou na vaga reservada de outro,
+@@ -48,6 +52,9 @@ const PLATE_TTL_MS = 30_000;
+ export class ParkingService implements OnModuleInit, OnModuleDestroy {
+   readonly isHardware: boolean;
+   private healthTimer?: NodeJS.Timeout;
++  private purgeTimer?: NodeJS.Timeout;
++  private plateRetentionMs: number;
++  private plateSweepMs: number;
+   private devices = new Map<string, { deviceId: string; lastSeen: number; online: boolean; valid: boolean; distanceCm?: number; rssi?: number; uptimeMs?: number; seq?: number; thresholdCm?: number; error?: string; status?: string }>();
+   private cameras = new Map<string, { lastSeen: number; online: boolean; error?: string }>();
+   private spots = new Map<string, Spot>();
+@@ -76,6 +83,9 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
+     this.confirmMs = parseInt(this.config.get('OCCUPANCY_CONFIRM_SECONDS', '10'), 10) * 1000;
+     this.reservationMs = Number(this.config.get('RESERVATION_SECONDS', '120')) * 1000;
+     if (!Number.isFinite(this.reservationMs) || this.reservationMs < 1000) throw new Error('RESERVATION_SECONDS invalido.');
++    this.plateRetentionMs = Number(this.config.get('PLATE_RETENTION_SECONDS', '86400')) * 1000;
++    this.plateSweepMs = Number(this.config.get('PLATE_PURGE_INTERVAL_SECONDS', '3600')) * 1000;
++    if (![this.plateRetentionMs, this.plateSweepMs].every(x => Number.isFinite(x) && x >= 1000)) throw new Error('PLATE_RETENTION_SECONDS / PLATE_PURGE_INTERVAL_SECONDS invalidos.');
+     if (![this.debounceMs, this.confirmMs].every(x => Number.isFinite(x) && x >= 100)) throw new Error('Temporizadores inválidos.');
+     if (!['hardware', 'demo'].includes(this.config.get('APP_MODE', 'hardware'))) throw new Error('APP_MODE deve ser hardware ou demo.');
+   }
+@@ -116,8 +126,10 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
+       }
+     }
+     this.expireReservations();
++    this.purgeExpiredPlates();
+     this.checkpoint();
+     this.healthTimer = setInterval(() => this.refreshHealth(), 1000);
++    this.purgeTimer = setInterval(() => this.purgeExpiredPlates(), this.plateSweepMs);
+     this.log('BACKEND', `Estado carregado: ${this.spots.size} vagas | confirmacao de ocupacao = ${this.confirmMs / 1000}s | debounce de vacancia = ${this.debounceMs / 1000}s`);
+   }
+ 
+@@ -220,6 +232,7 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
+ 
+   onModuleDestroy() {
+     clearInterval(this.healthTimer);
++    clearInterval(this.purgeTimer);
+     for (const t of this.cooldownTimers.values()) clearTimeout(t);
+     for (const p of this.pending.values()) clearTimeout(p.timer);
+     this.checkpoint();
+@@ -309,6 +322,31 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
+     } finally { this.expiring = false; }
+   }
+ 
++  // Retenção de placas: descarta a placa de tickets encerrados há mais de PLATE_RETENTION_SECONDS
++  // (ticket, vouchers recentes e cache de leitura) e apaga as leituras LPR antigas do banco.
++  // Tickets ativos (reservado, estacionado, aguardando) nunca são alterados.
++  private purgeExpiredPlates() {
++    const limit = Date.now() - this.plateRetentionMs;
++    const removed = new Set<string>();
++    for (const tk of this.tickets.values()) {
++      if (['saiu', 'expirado'].includes(tk.status) && tk.closedAt !== undefined && tk.closedAt <= limit && tk.placa !== PLATE_REMOVED) {
++        tk.placa = PLATE_REMOVED;
++        removed.add(tk.ticket);
++      }
++    }
++    let vouchersChanged = false;
++    for (const v of this.recentVouchers) {
++      if (removed.has(v.ticket)) { v.placa = PLATE_REMOVED; vouchersChanged = true; }
++    }
++    for (const [spotId, p] of this.lastPlate) if (p.ts <= limit) this.lastPlate.delete(spotId);
++    const readings = this.db.purgeLprReadings(limit);
++    if (removed.size || readings) {
++      this.checkpoint();
++      if (vouchersChanged) this.gateway?.emitTickets(this.recentVouchers);
++      this.log('BACKEND', `Retencao de placas: ${removed.size} ticket(s) e ${readings} leitura(s) LPR descartados (prazo ${this.plateRetentionMs / 1000}s).`);
++    }
++  }
++
+   private expireTicket(tk: TicketRecord) {
+     if (['saiu', 'expirado'].includes(tk.status) || tk.firstParkedAt) return;
+     const oldSpot = tk.assignedSpot;
+diff --git a/testes/verificar-retencao-placas.mjs b/testes/verificar-retencao-placas.mjs
+new file mode 100644
+index 0000000..5d8a184
+--- /dev/null
++++ b/testes/verificar-retencao-placas.mjs
+@@ -0,0 +1,121 @@
++// Retenção de placas: descarte após o prazo, tickets ativos preservados, recuperação após reinício.
++// Usa SQLite/API/MQTT temporários e o modo de simulação (APP_MODE=demo), sem hardware.
++// Uso: TEST_RUNTIME_ROOT=<pasta do projeto> node testes/verificar-retencao-placas.mjs
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { once } from 'node:events';
++import { mkdtempSync, readFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import path from 'node:path';
++import { createRequire } from 'node:module';
++
++const root = process.env.TEST_RUNTIME_ROOT;
++assert(root, 'Informe TEST_RUNTIME_ROOT com a pasta do projeto (com o backend compilado).');
++const require = createRequire(path.join(root, 'backend/package.json'));
++const Database = require('better-sqlite3');
++const folder = mkdtempSync(path.join(tmpdir(), 'SP-retencao-test-'));
++const dbFile = path.join(folder, 'teste.db');
++const api = 'http://127.0.0.1:3300/api';
++const RETENCAO_S = 3;
++let server, log = '', checks = 0;
++const sleep = ms => new Promise(r => setTimeout(r, ms));
++function check(value, expected, message) { assert.deepEqual(value, expected, message); checks++; }
++function ok(cond, message) { assert.ok(cond, message); checks++; }
++async function until(fn, label, ms = 30000) {
++  const end = Date.now() + ms;
++  while (Date.now() < end) { try { if (await fn()) return; } catch {} await sleep(50); }
++  throw Error('Tempo esgotado: ' + label + '\n' + log.slice(-1800));
++}
++async function request(route, body) {
++  const r = await fetch(api + route, {
++    method: body === undefined ? 'GET' : 'POST',
++    headers: { 'Content-Type': 'application/json', 'x-hardware-key': 'hardware-isolado' },
++    body: body === undefined ? undefined : JSON.stringify(body),
++  });
++  return { status: r.status, data: await r.json() };
++}
++const view = async t => (await request('/app/' + t.ticket)).data;
++const lpr = (placa, local = 'entrada') => request('/lpr', { placa, local });
++function query(sql, ...args) {
++  const db = new Database(dbFile, { readonly: true, fileMustExist: true });
++  try { return db.prepare(sql).all(...args); } finally { db.close(); }
++}
++async function start() {
++  server = spawn(process.execPath, [path.join(root, 'backend/dist/main.js')], {
++    cwd: path.join(root, 'backend'), windowsHide: true,
++    env: { ...process.env, PORT: '3300', MQTT_PORT: '2883', APP_MODE: 'demo',
++      MQTT_USERNAME: 'teste', MQTT_PASSWORD: 'senha-isolada', HARDWARE_API_KEY: 'hardware-isolado', OPERATOR_KEY: 'operador-isolado',
++      DB_FILE: dbFile, BACKUP_DIR: path.join(folder, 'backups'),
++      RESERVATION_SECONDS: '2', OCCUPANCY_CONFIRM_SECONDS: '1', DEBOUNCE_SECONDS: '1', SENSOR_TIMEOUT_SECONDS: '2',
++      PLATE_RETENTION_SECONDS: String(RETENCAO_S), PLATE_PURGE_INTERVAL_SECONDS: '1' },
++  });
++  server.stdout.on('data', b => log += b); server.stderr.on('data', b => log += b);
++  server.on('error', e => log += String(e));
++  await until(async () => { if (server.exitCode !== null) throw Error(log); return (await request('/config')).status === 200; }, 'inicio', 60000);
++  console.log('Backend isolado iniciado (retenção de placas = ' + RETENCAO_S + ' s).');
++}
++async function stop() {
++  if (server && server.exitCode === null) { const done = once(server, 'exit'); server.kill(); await done; }
++  await sleep(200);
++}
++
++try {
++  await start();
++
++  // --- cenário 1: ticket que vai estacionar (ativo) e ticket que vai expirar
++  const ativo = (await lpr('CCC3C33')).data;
++  const efemero = (await lpr('AAA1A11')).data;
++  ok(ativo.ticket && efemero.ticket, 'dois tickets emitidos');
++  check([ativo.placa, efemero.placa], ['CCC3C33', 'AAA1A11'], 'placas gravadas no ticket');
++  const park = await request('/sensor/' + ativo.vaga, { status: 'occupied', placa: 'CCC3C33' });
++  check(park.status, 201, 'sensor simulado aceito');
++  await until(async () => (await view(ativo)).status === 'estacionado', 'ticket ativo estaciona');
++
++  check(query(`SELECT COUNT(*) c FROM hardware_readings WHERE source='lpr' AND payload LIKE '%AAA1A11%'`)[0].c, 1, 'leitura LPR registrada antes do prazo');
++  check(query(`SELECT placa FROM tickets WHERE id=?`, efemero.ticket)[0].placa, 'AAA1A11', 'placa gravada na tabela tickets');
++
++  // --- cenário 2: expira, mas a placa ainda é mantida dentro do prazo de retenção
++  await until(async () => (await view(efemero)).status === 'expirado', 'ticket expira');
++  check((await view(efemero)).placa, 'AAA1A11', 'placa mantida logo após a expiração (dentro do prazo)');
++
++  // --- cenário 3: passado o prazo, a placa do ticket encerrado é descartada
++  await until(async () => (await view(efemero)).placa === 'REMOVIDA', 'descarte da placa do ticket expirado');
++  check((await view(efemero)).placa, 'REMOVIDA', 'placa descartada no ticket expirado');
++  check((await view(efemero)).status, 'expirado', 'status do ticket preservado');
++  check(query(`SELECT placa FROM tickets WHERE id=?`, efemero.ticket)[0].placa, 'REMOVIDA', 'tabela tickets sem a placa');
++  const dadosTicket = query(`SELECT data FROM tickets WHERE id=?`, efemero.ticket)[0].data;
++  ok(!dadosTicket.includes('AAA1A11'), 'JSON do ticket sem a placa');
++  const estado = query(`SELECT data FROM operational_state WHERE id=1`)[0].data;
++  ok(!estado.includes('AAA1A11'), 'estado de recuperação (inclui vouchers e cache) sem a placa descartada');
++  check(query(`SELECT COUNT(*) c FROM hardware_readings WHERE source='lpr' AND payload LIKE '%AAA1A11%'`)[0].c, 0, 'leituras LPR antigas apagadas');
++  check(query(`SELECT COUNT(*) c FROM parking_events WHERE ticketId=?`, efemero.ticket)[0].c > 0, true, 'histórico de eventos (sem placa) preservado');
++
++  // --- o arquivo do banco (após checkpoint do WAL) também não guarda mais a placa descartada
++  const dbw = new Database(dbFile);
++  dbw.pragma('wal_checkpoint(TRUNCATE)');
++  dbw.close();
++  ok(!readFileSync(dbFile).toString('latin1').includes('AAA1A11'), 'arquivo .db sem vestígio da placa descartada (secure_delete)');
++
++  // --- cenário 4: ticket ativo não é alterado
++  const v = await view(ativo);
++  check([v.status, v.placa], ['estacionado', 'CCC3C33'], 'ticket estacionado mantém a placa');
++  ok(estado.includes('CCC3C33'), 'estado de recuperação mantém a placa do ticket ativo');
++
++  // --- cenário 5: a mesma placa pode gerar um novo ticket depois do descarte
++  const novo = (await lpr('AAA1A11')).data;
++  ok(novo.ticket && novo.ticket !== efemero.ticket, 'nova emissão para a placa já descartada');
++  check(novo.placa, 'AAA1A11', 'novo ticket com a placa informada');
++
++  // --- cenário 6: o descarte sobrevive ao reinício do servidor
++  await stop();
++  await start();
++  check((await view(efemero)).placa, 'REMOVIDA', 'após reinício, placa continua descartada');
++  check((await view(ativo)).placa, 'CCC3C33', 'após reinício, ticket ativo mantém a placa');
++
++  console.log(`\nRetenção de placas: ${checks} asserções aprovadas.`);
++} catch (e) {
++  console.error('FALHOU:', e.message);
++  process.exitCode = 1;
++} finally {
++  await stop();
++}

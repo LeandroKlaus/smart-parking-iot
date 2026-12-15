@@ -22,6 +22,8 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.db.pragma('journal_mode = WAL');
     this.db.pragma('synchronous = FULL');
     this.db.pragma('busy_timeout = 5000');
+    // Limpar conteúdo removido nas páginas SQLite; não apaga backups nem cópias externas.
+    this.db.pragma('secure_delete = ON');
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS parking_events (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,6 +75,11 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
       .run(deviceId, spotId, source, JSON.stringify(payload), Date.now());
     // Limite de armazenamento da telemetria bruta; histórico operacional preservado.
     this.db.prepare('DELETE FROM hardware_readings WHERE id <= (SELECT MAX(id)-10000 FROM hardware_readings)').run();
+  }
+
+  // Retenção de placas: apaga as leituras de placa (LPR) anteriores ao instante informado.
+  purgeLprReadings(beforeMs: number): number {
+    return this.db.prepare(`DELETE FROM hardware_readings WHERE source = 'lpr' AND receivedAt <= ?`).run(beforeMs).changes;
   }
 
   recentReadings(limit = 100) {

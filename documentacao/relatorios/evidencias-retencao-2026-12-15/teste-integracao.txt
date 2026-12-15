@@ -1,0 +1,86 @@
+OK: Alocação ordinal e idempotência da placa
+OK: Validação HTTP sem criar eventos inválidos
+OK: Reserva preservada e falso positivo
+OK: Placa anterior ao sensor e realocação por Socket.IO
+OK: Placa durante a confirmação
+OK: Placa posterior à ocupação e reavaliação
+OK: Saída, cooldown e reoferta
+OK: Lotação e atendimento FIFO após liberação
+OK: MQTT externo, payload inválido e identidade no payload
+{
+  "date": "2026-12-15T22:39:04.800Z",
+  "api": "http://localhost:3100",
+  "broker": "mqtt://localhost:1983",
+  "settleMs": 1300,
+  "scenarios": [
+    "Alocação ordinal e idempotência da placa",
+    "Validação HTTP sem criar eventos inválidos",
+    "Reserva preservada e falso positivo",
+    "Placa anterior ao sensor e realocação por Socket.IO",
+    "Placa durante a confirmação",
+    "Placa posterior à ocupação e reavaliação",
+    "Saída, cooldown e reoferta",
+    "Lotação e atendimento FIFO após liberação",
+    "MQTT externo, payload inválido e identidade no payload"
+  ],
+  "scenarioResults": [
+    {
+      "name": "Alocação ordinal e idempotência da placa",
+      "assertions": 9,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Validação HTTP sem criar eventos inválidos",
+      "assertions": 8,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Reserva preservada e falso positivo",
+      "assertions": 14,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Placa anterior ao sensor e realocação por Socket.IO",
+      "assertions": 13,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Placa durante a confirmação",
+      "assertions": 9,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Placa posterior à ocupação e reavaliação",
+      "assertions": 12,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Saída, cooldown e reoferta",
+      "assertions": 12,
+      "includesInitialReset": true
+    },
+    {
+      "name": "Lotação e atendimento FIFO após liberação",
+      "assertions": 53,
+      "includesInitialReset": true
+    },
+    {
+      "name": "MQTT externo, payload inválido e identidade no payload",
+      "assertions": 10,
+      "includesInitialReset": true
+    }
+  ],
+  "assertions": 141,
+  "cleanupAssertions": 1
+}
+Etapa 1: Entrada registrada: dois tickets emitidos. DEM1A01 recebe A-01; DEM2B02 recebe A-02.
+Etapa 2: Teste de falso positivo: uma presença breve será descartada antes da confirmação.
+Etapa 3: Vaga tomada: DEM1A01 ocupa A-02, reservada para DEM2B02. Identificação recebida; aguardando 1s.
+Etapa 4: Realocação concluída: DEM1A01 ficou em A-02; DEM2B02 recebeu A-01. Veja os dois apps.
+Etapa 5: DEM2B02 chega à nova vaga A-01. Confirmando estacionamento correto.
+Etapa 6: Saída registrada dos dois veículos. As vagas aguardam o intervalo de liberação; a permanência foi encerrada.
+Etapa 7: Saídas registradas no histórico. As vagas aguardam a confirmação de vacância.
+Etapa 8: Fluxo concluído: saídas registradas, vagas livres e eventos gravados no histórico. Você pode repetir ou usar o tráfego aleatório no painel.
+Fluxo completo aprovado: REST, WebSocket, realocação, saídas, histórico e 36 vagas livres.
+Etapa 0: Pronto para iniciar.
+Interrupção e reset aprovados: nenhum passo posterior do roteiro alterou o pátio.

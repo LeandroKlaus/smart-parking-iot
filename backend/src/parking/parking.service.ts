@@ -40,6 +40,10 @@ interface PendingConfirm {
 // nao dispara (o carro passa pela camera e leva uns segundos pra parar)
 const PLATE_TTL_MS = 30_000;
 
+// Retenção de placas (LGPD): depois que o ticket é encerrado (saída ou expiração) e passa o prazo
+// PLATE_RETENTION_SECONDS (padrão 24 h), a placa é trocada por este texto.
+const PLATE_REMOVED = 'REMOVIDA';
+
 // coracao do sistema: segura o estado das vagas na memoria, acha a vaga mais
 // perto, cuida da confirmacao de ocupacao (10s) e do debounce de vacancia, e
 // cuida da parte de placa (LPR): se alguem parou na vaga reservada de outro,
@@ -48,6 +52,9 @@ const PLATE_TTL_MS = 30_000;
 export class ParkingService implements OnModuleInit, OnModuleDestroy {
   readonly isHardware: boolean;
   private healthTimer?: NodeJS.Timeout;
+  private purgeTimer?: NodeJS.Timeout;
+  private plateRetentionMs: number;
+  private plateSweepMs: number;
   private devices = new Map<string, { deviceId: string; lastSeen: number; online: boolean; valid: boolean; distanceCm?: number; rssi?: number; uptimeMs?: number; seq?: number; thresholdCm?: number; error?: string; status?: string }>();
   private cameras = new Map<string, { lastSeen: number; online: boolean; error?: string }>();
   private spots = new Map<string, Spot>();
@@ -76,6 +83,9 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
     this.confirmMs = parseInt(this.config.get('OCCUPANCY_CONFIRM_SECONDS', '10'), 10) * 1000;
     this.reservationMs = Number(this.config.get('RESERVATION_SECONDS', '120')) * 1000;
     if (!Number.isFinite(this.reservationMs) || this.reservationMs < 1000) throw new Error('RESERVATION_SECONDS invalido.');
+    this.plateRetentionMs = Number(this.config.get('PLATE_RETENTION_SECONDS', '86400')) * 1000;
+    this.plateSweepMs = Number(this.config.get('PLATE_PURGE_INTERVAL_SECONDS', '3600')) * 1000;
+    if (![this.plateRetentionMs, this.plateSweepMs].every(x => Number.isFinite(x) && x >= 1000)) throw new Error('PLATE_RETENTION_SECONDS / PLATE_PURGE_INTERVAL_SECONDS invalidos.');
     if (![this.debounceMs, this.confirmMs].every(x => Number.isFinite(x) && x >= 100)) throw new Error('Temporizadores inválidos.');
     if (!['hardware', 'demo'].includes(this.config.get('APP_MODE', 'hardware'))) throw new Error('APP_MODE deve ser hardware ou demo.');
   }
@@ -116,8 +126,10 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
       }
     }
     this.expireReservations();
+    this.purgeExpiredPlates();
     this.checkpoint();
     this.healthTimer = setInterval(() => this.refreshHealth(), 1000);
+    this.purgeTimer = setInterval(() => this.purgeExpiredPlates(), this.plateSweepMs);
     this.log('BACKEND', `Estado carregado: ${this.spots.size} vagas | confirmacao de ocupacao = ${this.confirmMs / 1000}s | debounce de vacancia = ${this.debounceMs / 1000}s`);
   }
 
@@ -220,6 +232,7 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy() {
     clearInterval(this.healthTimer);
+    clearInterval(this.purgeTimer);
     for (const t of this.cooldownTimers.values()) clearTimeout(t);
     for (const p of this.pending.values()) clearTimeout(p.timer);
     this.checkpoint();
@@ -307,6 +320,31 @@ export class ParkingService implements OnModuleInit, OnModuleDestroy {
         }
       });
     } finally { this.expiring = false; }
+  }
+
+  // Retenção de placas: descarta a placa de tickets encerrados há mais de PLATE_RETENTION_SECONDS
+  // (ticket, vouchers recentes e cache de leitura) e apaga as leituras LPR antigas do banco.
+  // Tickets ativos (reservado, estacionado, aguardando) nunca são alterados.
+  private purgeExpiredPlates() {
+    const limit = Date.now() - this.plateRetentionMs;
+    const removed = new Set<string>();
+    for (const tk of this.tickets.values()) {
+      if (['saiu', 'expirado'].includes(tk.status) && tk.closedAt !== undefined && tk.closedAt <= limit && tk.placa !== PLATE_REMOVED) {
+        tk.placa = PLATE_REMOVED;
+        removed.add(tk.ticket);
+      }
+    }
+    let vouchersChanged = false;
+    for (const v of this.recentVouchers) {
+      if (removed.has(v.ticket)) { v.placa = PLATE_REMOVED; vouchersChanged = true; }
+    }
+    for (const [spotId, p] of this.lastPlate) if (p.ts <= limit) this.lastPlate.delete(spotId);
+    const readings = this.db.purgeLprReadings(limit);
+    if (removed.size || readings) {
+      this.checkpoint();
+      if (vouchersChanged) this.gateway?.emitTickets(this.recentVouchers);
+      this.log('BACKEND', `Retencao de placas: ${removed.size} ticket(s) e ${readings} leitura(s) LPR descartados (prazo ${this.plateRetentionMs / 1000}s).`);
+    }
   }
 
   private expireTicket(tk: TicketRecord) {
